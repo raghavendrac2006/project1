@@ -126,37 +126,37 @@ function buildActivityFeed(): ActivityFeedEvent[] {
     .slice(0, 6)
 }
 
-// ─── Behavioural Anomalies ──────────────────────────────────────────────────
+// ─── Behavioural Anomalies (Live Citizen-Scoped) ────────────────────────────
 function buildAnomalies(): BehavioralAnomaly[] {
-  return [
-    {
+  const user = civicStorage.getUser()
+  const reqs = civicStorage.getConsentRequests().filter((r) => r.status === 'pending')
+  const items: BehavioralAnomaly[] = []
+
+  if (reqs.length > 0) {
+    items.push({
+      id: 'anom_pending_consent',
+      severity: 'info',
+      title: 'Pending Permission Requests',
+      description: `${reqs[0].organizationName} and ${Math.max(0, reqs.length - 1)} other(s) are waiting for your approval.`,
+      detectedAt: reqs[0].requestedAt || new Date().toISOString(),
+      isDismissed: false,
+      category: 'rapid_consent',
+    })
+  }
+
+  if (user?.nationalId === 'CIV-2026-004281') {
+    items.push({
       id: 'anom_001',
       severity: 'warning',
       title: 'Login from New Location',
-      description: 'A login was detected from Mumbai, Maharashtra — not your usual Bengaluru location.',
+      description: `A sign-in was recorded near ${user?.city || 'your region'}. Confirm in Security Center if needed.`,
       detectedAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
       isDismissed: false,
       category: 'unusual_login',
-    },
-    {
-      id: 'anom_002',
-      severity: 'info',
-      title: 'Rapid Consent Requests',
-      description: 'Apex Health & Life Insurers sent 2 data access requests within 10 minutes.',
-      detectedAt: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
-      isDismissed: false,
-      category: 'rapid_consent',
-    },
-    {
-      id: 'anom_003',
-      severity: 'info',
-      title: 'New Device Recognized',
-      description: 'iPad Pro was added as a trusted device from a new IP address.',
-      detectedAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
-      isDismissed: true,
-      category: 'device_change',
-    },
-  ]
+    })
+  }
+
+  return items
 }
 
 // ─── Benefits Eligibility ───────────────────────────────────────────────────

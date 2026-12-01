@@ -116,19 +116,11 @@ export const router = createBrowserRouter([
   // ==================== CITIZEN AUTH ====================
   {
     path: ROUTES.AUTH.LOGIN,
-    element: (
-      <GuestGuard>
-        {withSuspense(LoginPage)}
-      </GuestGuard>
-    ),
+    element: withSuspense(LoginPage),
   },
   {
     path: ROUTES.AUTH.REGISTER,
-    element: (
-      <GuestGuard>
-        {withSuspense(RegisterPage)}
-      </GuestGuard>
-    ),
+    element: withSuspense(RegisterPage),
   },
   {
     path: ROUTES.AUTH.VERIFY_OTP,

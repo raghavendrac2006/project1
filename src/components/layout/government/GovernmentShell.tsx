@@ -1,10 +1,33 @@
 import React, { useState, Suspense } from 'react'
 import { Outlet } from 'react-router-dom'
+import {
+  LayoutDashboard,
+  Briefcase,
+  Layers,
+  CheckCircle2,
+  Users,
+  BarChart3,
+  ShieldCheck,
+  Settings,
+} from 'lucide-react'
 import { GovernmentSidebar } from './GovernmentSidebar'
 import { GovernmentHeader } from './GovernmentHeader'
+import { PortalMobileDrawer } from '@/components/layout/PortalMobileDrawer'
 import { CommandPalette } from '@/components/shared/CommandPalette'
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs'
 import { PageLoader } from '@/components/feedback/PageLoader'
+import { ROUTES } from '@/constants/routes'
+
+const GOV_DRAWER_ITEMS = [
+  { label: 'Department Dashboard', path: ROUTES.GOVERNMENT.DASHBOARD, icon: LayoutDashboard },
+  { label: 'Civic Schemes & Services', path: ROUTES.GOVERNMENT.SERVICES, icon: Briefcase },
+  { label: 'Applications Ledger', path: ROUTES.GOVERNMENT.APPLICATIONS, icon: Layers },
+  { label: 'Verification Desk', path: ROUTES.GOVERNMENT.VERIFICATION, icon: CheckCircle2 },
+  { label: 'Citizen Case Records', path: ROUTES.GOVERNMENT.CITIZENS, icon: Users },
+  { label: 'Pendency & SLA Reports', path: ROUTES.GOVERNMENT.REPORTS, icon: BarChart3 },
+  { label: 'Official Audit Ledger', path: ROUTES.GOVERNMENT.AUDIT_LOG, icon: ShieldCheck },
+  { label: 'Department Settings', path: ROUTES.GOVERNMENT.SETTINGS, icon: Settings },
+]
 
 export function GovernmentShell() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -17,6 +40,14 @@ export function GovernmentShell() {
       <GovernmentSidebar
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
+      />
+
+      <PortalMobileDrawer
+        open={mobileNavOpen}
+        onClose={() => setMobileNavOpen(false)}
+        portalBadge="GOV"
+        subtitle="Department Secretariat"
+        items={GOV_DRAWER_ITEMS}
       />
 
       {/* Main Official Working Canvas */}

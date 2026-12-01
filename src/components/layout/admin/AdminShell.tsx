@@ -1,10 +1,31 @@
 import React, { useState, Suspense } from 'react'
 import { Outlet } from 'react-router-dom'
+import {
+  LayoutDashboard,
+  Building2,
+  Landmark,
+  Layers,
+  Users,
+  Shield,
+  Settings,
+} from 'lucide-react'
 import { AdminSidebar } from './AdminSidebar'
 import { AdminHeader } from './AdminHeader'
+import { PortalMobileDrawer } from '@/components/layout/PortalMobileDrawer'
 import { CommandPalette } from '@/components/shared/CommandPalette'
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs'
 import { PageLoader } from '@/components/feedback/PageLoader'
+import { ROUTES } from '@/constants/routes'
+
+const ADMIN_DRAWER_ITEMS = [
+  { label: 'Control Console', path: ROUTES.ADMIN.DASHBOARD, icon: LayoutDashboard },
+  { label: 'Organizations', path: ROUTES.ADMIN.ORGANIZATIONS, icon: Building2 },
+  { label: 'Government Nodes', path: ROUTES.ADMIN.GOVERNMENT, icon: Landmark },
+  { label: 'Global Services', path: ROUTES.ADMIN.SERVICES, icon: Layers },
+  { label: 'Citizen Directory', path: ROUTES.ADMIN.USERS, icon: Users },
+  { label: 'Global Audit Log', path: ROUTES.ADMIN.AUDIT, icon: Shield },
+  { label: 'Platform Settings', path: ROUTES.ADMIN.SETTINGS, icon: Settings },
+]
 
 export function AdminShell() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -17,6 +38,14 @@ export function AdminShell() {
       <AdminSidebar
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
+      />
+
+      <PortalMobileDrawer
+        open={mobileNavOpen}
+        onClose={() => setMobileNavOpen(false)}
+        portalBadge="ADMIN"
+        subtitle="Super Admin Console"
+        items={ADMIN_DRAWER_ITEMS}
       />
 
       {/* Main Administrative Working Canvas */}

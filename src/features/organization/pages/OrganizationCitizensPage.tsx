@@ -42,9 +42,11 @@ export function OrganizationCitizensPage() {
   const [modalOpen, setModalOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+  const registeredCitizens = civicStorage.getCitizenAccounts()
+
   // Request Form State
-  const [citizenName, setCitizenName] = useState('Rajesh K. Sharma')
-  const [citizenId, setCitizenId] = useState('usr_civiqone_99182')
+  const [citizenName, setCitizenName] = useState(registeredCitizens[0]?.name || 'Citizen')
+  const [citizenId, setCitizenId] = useState(registeredCitizens[0]?.civiqId || '')
   const [purpose, setPurpose] = useState('Comprehensive Health Risk Underwriting & Claim Verification')
   const [durationDays, setDurationDays] = useState(30)
   const [selectedFields, setSelectedFields] = useState<ConsentField[]>([
@@ -56,7 +58,7 @@ export function OrganizationCitizensPage() {
   ])
 
   const refreshGrants = () => {
-    setGrants(civicStorage.getAccessGrants())
+    setGrants(civicStorage.getAllCitizenAccessGrants())
   }
 
   useEffect(() => {
@@ -289,8 +291,11 @@ export function OrganizationCitizensPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setCitizenName('Rajesh K. Sharma')
-                  setCitizenId('usr_civiqone_99182')
+                  const first = registeredCitizens[0]
+                  if (first) {
+                    setCitizenName(first.name)
+                    setCitizenId(first.civiqId)
+                  }
                   setPurpose('Comprehensive Health Risk Underwriting & Claim Verification')
                   setSelectedFields(['fullName', 'dateOfBirth', 'phone', 'address', 'panNumber'])
                   setDurationDays(30)
@@ -302,8 +307,11 @@ export function OrganizationCitizensPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setCitizenName('Rajesh K. Sharma')
-                  setCitizenId('usr_civiqone_99182')
+                  const first = registeredCitizens[0]
+                  if (first) {
+                    setCitizenName(first.name)
+                    setCitizenId(first.civiqId)
+                  }
                   setPurpose('Instant Video KYC & Bank Account Opening Verification')
                   setSelectedFields(['fullName', 'dateOfBirth', 'phone', 'address', 'panNumber', 'income'])
                   setDurationDays(90)
@@ -318,13 +326,23 @@ export function OrganizationCitizensPage() {
           <form onSubmit={handleCreateRequest} className="space-y-4 my-2 text-xs">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="font-semibold text-foreground">Target Citizen</label>
-                <Input
-                  value={citizenName}
-                  onChange={(e) => setCitizenName(e.target.value)}
-                  placeholder="e.g. Rajesh K. Sharma"
+                <label className="font-semibold text-foreground">Target Citizen (CiviqID)</label>
+                <select
+                  value={citizenId}
+                  onChange={(e) => {
+                    const selected = registeredCitizens.find((c) => c.civiqId === e.target.value)
+                    setCitizenId(e.target.value)
+                    if (selected) setCitizenName(selected.name)
+                  }}
+                  className="w-full h-10 px-3 rounded-xl border border-input bg-card text-xs text-foreground outline-none"
                   required
-                />
+                >
+                  {registeredCitizens.map((acc) => (
+                    <option key={acc.civiqId} value={acc.civiqId}>
+                      {acc.name} ({acc.civiqId})
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="space-y-1">
                 <label className="font-semibold text-foreground">Consent Validity (Days)</label>

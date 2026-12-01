@@ -13,12 +13,16 @@ import {
   AlertCircle,
   Settings,
   X,
+  CheckCircle2,
+  XCircle,
+  ShieldCheck,
 } from 'lucide-react'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { notificationService } from '@/services/notification.service'
+import { consentService } from '@/services/consent.service'
 import { useToast } from '@/hooks'
 import { civicStorage } from '@/services/storage'
 import type { CivicNotification, NotificationCategory } from '@/types'
@@ -127,7 +131,35 @@ export function NotificationsPage() {
   }
 
   const handleDismiss = (id: string) => {
-    setNotifications((prev) => prev.filter((n) => n.id !== id))
+    setNotifications((prev) => {
+      const next = prev.filter((n) => n.id !== id)
+      civicStorage.saveNotifications(next)
+      return next
+    })
+  }
+
+  const handlePermissionDecision = async (
+    notif: CivicNotification,
+    decision: 'approved' | 'denied'
+  ) => {
+    if (!notif.consentRequestId) return
+    if (decision === 'approved') {
+      await consentService.approveRequest(
+        notif.consentRequestId,
+        notif.requestedFields || ['fullName']
+      )
+      toast.success(
+        'Permission Granted',
+        `Authorized ${notif.requesterName || 'requester'} to access only the requested attributes.`
+      )
+    } else {
+      await consentService.denyRequest(notif.consentRequestId)
+      toast.info(
+        'Permission Denied',
+        `Blocked data access request from ${notif.requesterName || 'requester'}.`
+      )
+    }
+    setNotifications(civicStorage.getNotifications())
   }
 
   const toggleMute = (cat: NotificationCategory) => {
@@ -294,8 +326,73 @@ export function NotificationsPage() {
 
                     <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{notif.message}</p>
 
+                    {/* Explicit Permission Request Controls (Org / Government) */}
+                    {notif.requiresPermission && notif.consentRequestId && (
+                      <div className="mt-3 p-3 rounded-xl border border-border bg-muted/40 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-foreground">
+                            <ShieldCheck className="w-3.5 h-3.5 text-primary" />
+                            {notif.requesterType === 'government'
+                              ? 'Government Department Permission Request'
+                              : 'Organization Permission Request'}
+                          </span>
+                          {notif.permissionStatus === 'approved' && (
+                            <Badge variant="success" className="text-[10px]">Permission Granted</Badge>
+                          )}
+                          {notif.permissionStatus === 'denied' && (
+                            <Badge variant="destructive" className="text-[10px]">Permission Denied</Badge>
+                          )}
+                          {(!notif.permissionStatus || notif.permissionStatus === 'pending') && (
+                            <Badge variant="warning" className="text-[10px]">Awaiting Your Permission</Badge>
+                          )}
+                        </div>
+
+                        {notif.requestedFields && notif.requestedFields.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {notif.requestedFields.map((field) => (
+                              <span
+                                key={field}
+                                className="px-2 py-0.5 rounded-md bg-card border border-border text-[10px] font-mono text-muted-foreground"
+                              >
+                                {field}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {(!notif.permissionStatus || notif.permissionStatus === 'pending') && (
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            <Button
+                              size="sm"
+                              onClick={() => handlePermissionDecision(notif, 'approved')}
+                              className="h-7 px-3 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Grant Permission
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handlePermissionDecision(notif, 'denied')}
+                              className="h-7 px-3 text-[11px] text-rose-600 border-rose-500/30 hover:bg-rose-500/10 gap-1"
+                            >
+                              <XCircle className="w-3.5 h-3.5" />
+                              Deny
+                            </Button>
+                            <button
+                              type="button"
+                              onClick={() => handleMarkSingleRead(notif.id, '/app/privacy')}
+                              className="text-[11px] font-semibold text-primary hover:underline ml-auto"
+                            >
+                              Customize Fields →
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     {/* Inline Actions */}
-                    {inlineAction && (
+                    {inlineAction && !notif.requiresPermission && (
                       <div className="mt-2.5 flex items-center gap-2">
                         <button
                           onClick={() => handleMarkSingleRead(notif.id, inlineRoute)}

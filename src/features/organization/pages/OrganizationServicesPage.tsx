@@ -115,7 +115,7 @@ export function OrganizationServicesPage() {
       </div>
 
       {/* Services Grid */}
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
         {services.map((srv) => (
           <Card key={srv.id} className="flex flex-col justify-between border-border shadow-sm hover:border-emerald-500/50 transition-all">
             <CardHeader className="p-5 pb-3">

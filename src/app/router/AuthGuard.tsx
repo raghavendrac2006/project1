@@ -3,7 +3,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks'
 import { civicStorage, type GovSessionData, type OrgSessionData } from '@/services/storage'
 import { ROUTES } from '@/constants/routes'
-import { Shield, Loader2, Lock, ArrowLeft, ArrowRight, Landmark } from 'lucide-react'
+import { Shield, Loader2, Lock, ArrowLeft, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
@@ -16,7 +16,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setGovSession(civicStorage.getGovSession())
     setOrgSession(civicStorage.getOrgSession())
-  }, [])
+  }, [location.pathname])
 
   if (isLoading) {
     return (
@@ -32,8 +32,12 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     )
   }
 
-  // RULE: Organizations CANNOT directly access Citizen Vault without explicit consent
-  if (!isAuthenticated && orgSession && !govSession) {
+  // RULE: Neither Organizations nor Government officials may enter a Citizen's personal portal without Citizen Login
+  if (!isAuthenticated && (orgSession || govSession)) {
+    const activeRoleLabel = orgSession
+      ? `Organization member (${orgSession.member.name} · ${orgSession.organization.name})`
+      : `Government officer (${govSession!.official.name} · ${govSession!.department.name})`
+
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-100 p-4">
         <div className="max-w-md w-full p-6 sm:p-8 rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl space-y-5 text-center">
@@ -42,86 +46,56 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
           </div>
           <div className="space-y-1.5">
             <span className="text-[11px] font-mono uppercase tracking-widest text-purple-400 bg-purple-950/60 px-2.5 py-0.5 rounded border border-purple-800/60">
-              DPDP Act 2023 Consent Wall
+              Citizen Privacy &amp; Consent Wall
             </span>
             <h1 className="text-xl font-bold text-white tracking-tight pt-1">
-              Direct Citizen Access Prohibited
+              Citizen Sign-In Required
             </h1>
             <p className="text-xs text-slate-400 leading-relaxed">
-              You are logged in as an Organization member (<strong className="text-white">{orgSession.member.name}</strong> · <strong className="text-emerald-400">{orgSession.organization.name}</strong>).
-              Organizations cannot browse private citizen vaults directly. You must request purpose-bounded data consent from the citizen.
+              You are currently signed in as a {activeRoleLabel}. Direct entry into an individual&apos;s Citizen Portal is prohibited. Request permission via your portal or sign in with your own CiviqID.
             </p>
           </div>
 
           <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-[11px] text-slate-400 text-left space-y-1">
             <div className="flex items-center gap-1.5 text-slate-300 font-semibold">
               <Shield className="w-3.5 h-3.5 text-purple-400" />
-              Statutory Consent Protocol:
+              Individual Data Sovereignty:
             </div>
             <p>
-              Citizens hold sovereign ownership of their credentials. When an access request is approved by the citizen, authorized fields will appear in your Organization Directory.
+              Every citizen&apos;s documents, identity card, and applications are private. Organizations and government departments must request explicit permission from the citizen before accessing records.
             </p>
           </div>
 
           <div className="pt-2 flex flex-col sm:flex-row gap-2.5">
             <Button
-              onClick={() => navigate(ROUTES.ORGANIZATION.ACCESS_REQUESTS)}
-              className="flex-1 bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs h-10"
-            >
-              Dispatch Consent Request <ArrowRight className="w-4 h-4 ml-1.5" />
-            </Button>
-            <Button
               variant="outline"
-              onClick={() => navigate(ROUTES.ORGANIZATION.DASHBOARD)}
+              onClick={() =>
+                navigate(orgSession ? ROUTES.ORGANIZATION.DASHBOARD : ROUTES.GOVERNMENT.DASHBOARD)
+              }
               className="flex-1 border-slate-700 text-slate-200 hover:bg-slate-800 text-xs h-10"
             >
               <ArrowLeft className="w-4 h-4 mr-1.5" />
-              Back to Org
+              Return to {orgSession ? 'Org Portal' : 'Gov Desk'}
             </Button>
-          </div>
-
-          <div className="pt-1 text-center">
-            <button
-              type="button"
+            <Button
               onClick={() => {
                 civicStorage.clearOrgSession()
+                civicStorage.clearGovSession()
                 setOrgSession(null)
+                setGovSession(null)
                 navigate(ROUTES.AUTH.LOGIN)
               }}
-              className="text-xs text-slate-400 hover:text-white underline transition-colors"
+              className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs h-10"
             >
-              Switch to Citizen Sign In →
-            </button>
+              Citizen Sign In <ArrowRight className="w-4 h-4 ml-1.5" />
+            </Button>
           </div>
         </div>
       </div>
     )
   }
 
-  // RULE: Government Officials HAVE statutory oversight access on Citizens
-  if (!isAuthenticated && govSession) {
-    return (
-      <div className="relative">
-        <div className="sticky top-0 z-50 bg-amber-600 text-white px-4 py-1.5 text-xs font-semibold flex items-center justify-between shadow-md">
-          <div className="flex items-center gap-2">
-            <Landmark className="w-4 h-4" />
-            <span>
-              Official Government Statutory Oversight Session · {govSession.department.name} ({govSession.department.code})
-            </span>
-          </div>
-          <button
-            onClick={() => navigate(ROUTES.GOVERNMENT.DASHBOARD)}
-            className="text-[11px] bg-amber-700 hover:bg-amber-800 px-2 py-0.5 rounded font-mono"
-          >
-            Return to Secretariat Desk →
-          </button>
-        </div>
-        {children}
-      </div>
-    )
-  }
-
-  // Standard citizen authentication check
+  // Standard citizen authentication required before accessing any citizen data
   if (!isAuthenticated) {
     return <Navigate to={ROUTES.AUTH.LOGIN} state={{ from: location }} replace />
   }

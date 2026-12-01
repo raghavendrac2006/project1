@@ -280,9 +280,19 @@ export function OrganizationLoginPage() {
 
             <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800/80 text-center text-[11px] text-slate-500 dark:text-slate-400">
               <span>Looking to register a new civic enterprise? </span>
-              <span className="text-emerald-600 dark:text-emerald-400 font-semibold cursor-pointer hover:underline">
+              <button
+                type="button"
+                onClick={() =>
+                  toast({
+                    title: 'Enterprise Onboarding',
+                    description: 'Submit organization entity documents via CiviqOne Admin vetting desk (onboarding@civiqone.in).',
+                    type: 'info',
+                  })
+                }
+                className="text-emerald-600 dark:text-emerald-400 font-semibold cursor-pointer hover:underline"
+              >
                 Submit Onboarding Dossier
-              </span>
+              </button>
             </div>
           </div>
 

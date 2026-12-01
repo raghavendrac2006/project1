@@ -208,7 +208,11 @@ export function IdentityPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
-                {identity.linkedServices.map((ls) => (
+                {identity.linkedServices.length === 0 ? (
+                  <div className="p-5 rounded-xl border border-dashed border-border text-center text-xs text-muted-foreground bg-muted/20">
+                    No external government IDs or departments linked to your CiviqID yet.
+                  </div>
+                ) : identity.linkedServices.map((ls) => (
                   <div
                     key={ls.id}
                     className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border/60 hover:bg-muted/70 transition-colors"
@@ -247,7 +251,11 @@ export function IdentityPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
-                {identity.verificationHistory.map((vh) => (
+                {identity.verificationHistory.length === 0 ? (
+                  <div className="p-5 rounded-xl border border-dashed border-border text-center text-xs text-muted-foreground bg-muted/20">
+                    No verification checks recorded yet. Any inspection of your CiviqID requires your approval first.
+                  </div>
+                ) : identity.verificationHistory.map((vh) => (
                   <div key={vh.id} className="p-3 rounded-xl border border-border/50 bg-card text-xs">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-foreground">{vh.verifier}</span>
@@ -268,20 +276,28 @@ export function IdentityPage() {
             <div>
               <h2 className="text-base font-bold text-foreground flex items-center gap-2">
                 <Award className="w-5 h-5 text-primary" />
-                Decentralized Verifiable Credentials (W3C DID/VC)
+                Verified Digital Credentials
               </h2>
               <p className="text-xs text-muted-foreground mt-1 max-w-2xl leading-relaxed">
-                Cryptographically signed certificates issued by government departments. Generate zero-knowledge proofs disclosing only what third parties need to know without revealing raw identities.
+                Officially signed certificates issued by government departments. Share selective proofs so organizations only see the minimum details needed.
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <Badge variant="verified" size="sm">
-                Cryptographic ZKP Engine Active
+                Selective Privacy Active
               </Badge>
             </div>
           </div>
 
-          <div className="grid md:grid-cols-2 gap-5">
+          {credentials.length === 0 ? (
+            <div className="p-8 rounded-2xl border border-dashed border-border bg-card text-center space-y-2">
+              <p className="text-sm font-bold text-foreground">No digital credentials issued yet</p>
+              <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                Verified certificates you earn or upload in My Documents will appear here for safe selective sharing.
+              </p>
+            </div>
+          ) : (
+          <div className="grid md:grid-cols-2 gap-5 items-stretch">
             {credentials.map((cred) => (
               <div
                 key={cred.id}
@@ -374,6 +390,7 @@ export function IdentityPage() {
               </div>
             ))}
           </div>
+          )}
         </div>
       )}
 

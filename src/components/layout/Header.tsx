@@ -1,5 +1,8 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { civicStorage } from '@/services/storage'
+import { notificationService } from '@/services/notification.service'
+import { realtimeBus } from '@/services/eventBus'
 import {
   Menu,
   Search,
@@ -32,7 +35,6 @@ import {
 } from '@/components/ui/DropdownMenu'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
-import { civicStorage } from '@/services/storage'
 
 interface HeaderProps {
   onToggleMobileMenu: () => void
@@ -51,8 +53,25 @@ export function Header({
   const { fontScale, cycleFontScale, highContrast, toggleHighContrast } = useAccessibility()
   const navigate = useNavigate()
 
-  const [notifications] = useState(() => civicStorage.getNotifications())
+  const [notifications, setNotifications] = useState(() => civicStorage.getNotifications())
   const unreadCount = notifications.filter((n) => !n.isRead).length
+
+  useEffect(() => {
+    const syncNotifs = () => setNotifications(civicStorage.getNotifications())
+    syncNotifs()
+    const u1 = realtimeBus.subscribe('NOTIFICATION_TRIGGERED', syncNotifs)
+    const u2 = realtimeBus.subscribe('ACCESS_REQUEST_CREATED', syncNotifs)
+    const u3 = realtimeBus.subscribe('CONSENT_GRANTED', syncNotifs)
+    const u4 = realtimeBus.subscribe('CONSENT_REVOKED', syncNotifs)
+    window.addEventListener('storage', syncNotifs)
+    return () => {
+      u1()
+      u2()
+      u3()
+      u4()
+      window.removeEventListener('storage', syncNotifs)
+    }
+  }, [user?.id])
 
   const handleLogout = async () => {
     await logout()
@@ -79,7 +98,7 @@ export function Header({
           className="flex items-center gap-2.5 h-10 w-48 sm:w-72 lg:w-96 px-3.5 rounded-xl border border-input bg-muted/40 hover:bg-muted/70 text-xs text-muted-foreground transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-ring group"
         >
           <Search className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />
-          <span className="truncate">Search services, documents, apps...</span>
+          <span className="truncate">Search services, documents, permissions...</span>
           <span className="ml-auto hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-mono bg-background border border-border/80 rounded text-muted-foreground">
             ⌘K
           </span>
@@ -258,7 +277,11 @@ export function Header({
               {notifications.slice(0, 4).map((notif) => (
                 <div
                   key={notif.id}
-                  onClick={() => {
+                  onClick={async () => {
+                    if (!notif.isRead) {
+                      await notificationService.markAsRead(notif.id)
+                      setNotifications(civicStorage.getNotifications())
+                    }
                     if (notif.actionUrl) navigate(notif.actionUrl)
                   }}
                   className={`p-3.5 hover:bg-muted/50 cursor-pointer transition-colors ${
@@ -293,7 +316,7 @@ export function Header({
                 <AvatarFallback>{user?.name?.slice(0, 2) || 'CS'}</AvatarFallback>
               </Avatar>
               <div className="text-left hidden lg:block pr-1">
-                <p className="text-xs font-bold text-foreground leading-none">{user?.name || 'Rajesh Sharma'}</p>
+                <p className="text-xs font-bold text-foreground leading-none">{user?.name || 'Citizen'}</p>
                 <p className="text-[10px] text-emerald-500 font-semibold mt-0.5 flex items-center gap-1">
                   <ShieldCheck className="w-2.5 h-2.5" />
                   Sovereign ID Verified

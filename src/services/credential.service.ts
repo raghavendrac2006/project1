@@ -63,10 +63,11 @@ export const credentialService = {
 
     // Emit event and add audit entry
     realtimeBus.emit('CREDENTIAL_PROOF_GENERATED', { credentialId, proofId, recipient })
+    const activeUser = civicStorage.getUser()
     civicStorage.addAuditEvent({
       workspace: 'citizen',
-      actor: 'Rajesh K. Sharma',
-      actorId: 'usr_civiqone_99182',
+      actor: activeUser?.name || 'Citizen',
+      actorId: activeUser?.nationalId || activeUser?.id || 'citizen',
       role: 'CITIZEN',
       action: 'GENERATED_VERIFIABLE_PROOF',
       resource: `${cred.title} (#${cred.credentialNumber})`,

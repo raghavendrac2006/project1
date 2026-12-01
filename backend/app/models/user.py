@@ -16,7 +16,7 @@ class User(Base):
     __tablename__ = "users"
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    external_auth_id = Column(String(255), unique=True, index=True, nullable=True)  # Firebase/Cognito auth sub
+    external_auth_id = Column(String(255), unique=True, index=True, nullable=True)  # External OIDC/OAuth auth sub
     email = Column(String(255), unique=True, index=True, nullable=False)
     phone = Column(String(50), nullable=True)
     hashed_password = Column(String(255), nullable=True)

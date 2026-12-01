@@ -86,16 +86,49 @@ export function ChatMessageBubble({
             return <div key={idx} className="h-1" />
           }
 
-          // Section header with icons (📌, 📋, 💰, ⏱️, 🚀, ⚠️, 💡)
-          const isHeader = /^(📌|📋|💰|⏱️|🚀|⚠️|💡)/.test(trimmed)
+          // Section header with emoji icons (📌, 📋, 💰, ⏱️, 🚀, ⚠️, 💡, 🆔, 🌾, ⚖️, 📜, ⏳, 👶, 💍, 🏥, 🗳️, 📲, ✈️, 🏛️, 📥, 🔍, 🚨, 💼)
+          const emojiHeaderMatch = trimmed.match(
+            /^([\p{Emoji_Presentation}\p{Extended_Pictographic}]\uFE0F?|📌|📋|💰|⏱️|🚀|⚠️|💡|🆔|🌾|⚖️|📜|⏳|👶|💍|🏥|🗳️|📲|✈️|🏛️|📥|🔍|🚨|💼)\s*(.*)$/u
+          )
           const isBullet = trimmed.startsWith('•') || trimmed.startsWith('-') || /^\d+\./.test(trimmed)
+
+          if (emojiHeaderMatch) {
+            const emoji = emojiHeaderMatch[1]
+            const textAfter = emojiHeaderMatch[2]
+            const parts = textAfter.split(/(\*\*[^*]+\*\*)/g)
+            const parsedText = parts.map((part, pIdx) => {
+              if (part.startsWith('**') && part.endsWith('**')) {
+                return (
+                  <span key={pIdx} className={cn('font-bold', isAssistant ? 'text-foreground' : 'text-primary-foreground')}>
+                    {part.slice(2, -2)}
+                  </span>
+                )
+              }
+              return part
+            })
+
+            return (
+              <div
+                key={idx}
+                className={cn(
+                  'mt-2.5 pt-1 font-semibold text-xs sm:text-[12.5px] tracking-tight flex items-baseline gap-1.5',
+                  isAssistant ? 'text-foreground' : 'text-primary-foreground'
+                )}
+              >
+                <span className="font-emoji text-sm shrink-0 inline-flex items-center justify-center select-none" aria-hidden="true">
+                  {emoji}
+                </span>
+                <span className="flex-1">{parsedText}</span>
+              </div>
+            )
+          }
 
           // Parse **bold** parts
           const parts = line.split(/(\*\*[^*]+\*\*)/g)
           const parsedLine = parts.map((part, pIdx) => {
             if (part.startsWith('**') && part.endsWith('**')) {
               return (
-                <span key={pIdx} className="font-semibold text-foreground">
+                <span key={pIdx} className={cn('font-semibold', isAssistant ? 'text-foreground' : 'text-primary-foreground')}>
                   {part.slice(2, -2)}
                 </span>
               )
@@ -103,28 +136,17 @@ export function ChatMessageBubble({
             return part
           })
 
-          if (isHeader) {
-            return (
-              <div
-                key={idx}
-                className="mt-2.5 pt-1 font-semibold text-xs sm:text-[12.5px] text-foreground tracking-tight flex items-baseline gap-1"
-              >
-                {parsedLine}
-              </div>
-            )
-          }
-
           if (isBullet) {
             return (
-              <div key={idx} className="flex items-start gap-1.5 pl-2 text-xs text-foreground/90">
-                <span className="text-primary font-bold shrink-0 mt-0.5">•</span>
+              <div key={idx} className={cn('flex items-start gap-1.5 pl-2 text-xs', isAssistant ? 'text-foreground/90' : 'text-primary-foreground/95')}>
+                <span className={cn('font-bold shrink-0 mt-0.5', isAssistant ? 'text-primary' : 'text-primary-foreground')}>•</span>
                 <div className="flex-1">{parsedLine}</div>
               </div>
             )
           }
 
           return (
-            <p key={idx} className="text-xs sm:text-[12.5px] text-foreground/90 break-words">
+            <p key={idx} className={cn('text-xs sm:text-[12.5px] break-words', isAssistant ? 'text-foreground/90' : 'text-primary-foreground')}>
               {parsedLine}
             </p>
           )

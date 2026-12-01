@@ -482,7 +482,11 @@ export function SecurityCenterPage() {
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
-            {devices.map((dev) => (
+            {devices.length === 0 ? (
+              <div className="p-5 rounded-xl border border-dashed border-border text-center text-xs text-muted-foreground bg-muted/20">
+                Only your active browser session is trusted so far.
+              </div>
+            ) : devices.map((dev) => (
               <div
                 key={dev.id}
                 className="p-3.5 rounded-xl border border-border bg-muted/30 flex items-center justify-between gap-3"
@@ -540,7 +544,11 @@ export function SecurityCenterPage() {
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
-            {sessions.map((sess) => (
+            {sessions.length === 0 ? (
+              <div className="p-5 rounded-xl border border-dashed border-border text-center text-xs text-muted-foreground bg-muted/20">
+                Your current browser session is the only active session.
+              </div>
+            ) : sessions.map((sess) => (
               <div
                 key={sess.id}
                 className={cn(

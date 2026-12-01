@@ -7,7 +7,7 @@ from backend.app.api.v1.endpoints import (
     active,
     history,
     notify,
-    institution
+    institution,
 )
 
 api_router = APIRouter()

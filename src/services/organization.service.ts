@@ -116,30 +116,32 @@ export const organizationService = {
     return res
   },
 
-  // Applications
+  // Applications (across all registered citizens)
   async getApplications(): Promise<CivicApplication[]> {
-    return civicStorage.getApplications()
+    return civicStorage.getAllCitizenApplications()
   },
 
   async getApplicationById(id: string): Promise<CivicApplication | undefined> {
-    return civicStorage.getApplications().find((a) => a.id === id || a.applicationNumber === id)
+    return civicStorage.getAllCitizenApplications().find((a) => a.id === id || a.applicationNumber === id)
   },
 
   async updateApplicationStatus(id: string, status: CivicApplication['status'], note?: string): Promise<void> {
-    const apps = civicStorage.getApplications()
-    const app = apps.find((a) => a.id === id)
-    if (app) {
-      app.status = status
-      app.updatedAt = new Date().toISOString()
+    const app = civicStorage.updateCitizenApplication(id, (existing) => {
+      const next = { ...existing, status, updatedAt: new Date().toISOString() }
       if (note) {
-        app.timeline.unshift({
-          title: `Status updated to ${status.toUpperCase()}`,
-          description: note,
-          timestamp: new Date().toISOString(),
-          status: 'completed',
-        })
+        next.timeline = [
+          {
+            title: `Status updated to ${status.toUpperCase()}`,
+            description: note,
+            timestamp: new Date().toISOString(),
+            status: 'completed',
+          },
+          ...existing.timeline,
+        ]
       }
-      civicStorage.saveApplications(apps)
+      return next
+    })
+    if (app) {
 
       civicStorage.addAuditEvent({
         workspace: 'organization',
@@ -156,7 +158,18 @@ export const organizationService = {
 
   // Access Requests
   async getAccessRequests(): Promise<ConsentRequest[]> {
-    return civicStorage.getConsentRequests()
+    const accounts = civicStorage.getCitizenAccounts()
+    const seen = new Set<string>()
+    const combined: ConsentRequest[] = []
+    accounts.forEach((acc) => {
+      civicStorage.getConsentRequests(acc.civiqId).forEach((req) => {
+        if (!seen.has(req.id)) {
+          seen.add(req.id)
+          combined.push(req)
+        }
+      })
+    })
+    return combined
   },
 
   async createAccessRequest(data: Omit<ConsentRequest, 'id' | 'requestedAt' | 'status' | 'approvedFields' | 'approvedDocuments'>): Promise<ConsentRequest> {
@@ -196,34 +209,53 @@ export const organizationService = {
 
   // Citizen Profile with Field-Level Security Enforcement
   async getCitizenAuthorizedProfile(citizenId: string): Promise<CitizenAuthorizedProfile> {
-    const user = civicStorage.getUser()
-    const grants = civicStorage.getAccessGrants()
+    const targetAccount = civicStorage.findCitizenAccount(citizenId)
+    const targetCiviqId = targetAccount?.civiqId
+    const user = targetAccount
+      ? {
+          ...civicStorage.getUser(),
+          id: targetAccount.id,
+          name: targetAccount.name,
+          email: targetAccount.email,
+          phone: targetAccount.phone,
+          nationalId: targetAccount.civiqId,
+          state: targetAccount.state || 'India',
+          city: targetAccount.city || 'Verified Citizen',
+          pincode: targetAccount.pincode || '110001',
+        }
+      : civicStorage.getUser()
+    const identity = civicStorage.getIdentity(targetCiviqId)
+    const docs = civicStorage.getDocuments(targetCiviqId)
+    const grants = civicStorage.getAccessGrants(targetCiviqId)
     const session = civicStorage.getOrgSession()
     const orgId = session?.organization.id || 'org_apex_health'
 
     const activeGrant = grants.find(
-      (g) => g.organizationId === orgId && g.citizenId === citizenId && (g.status === 'active' || g.status === 'expiring_soon')
+      (g) => g.organizationId === orgId && (g.citizenId === citizenId || g.citizenId === targetCiviqId) && (g.status === 'active' || g.status === 'expiring_soon')
     )
 
     const revokedGrant = grants.find(
-      (g) => g.organizationId === orgId && g.citizenId === citizenId && g.status === 'revoked'
+      (g) => g.organizationId === orgId && (g.citizenId === citizenId || g.citizenId === targetCiviqId) && g.status === 'revoked'
     )
 
     const grantStatus = activeGrant ? 'active' : revokedGrant ? 'revoked' : 'none'
     const authorizedFields = activeGrant ? activeGrant.authorizedFields : []
 
+    const panDoc = docs.find((d) => d.title.toLowerCase().includes('pan') || d.category === 'revenue')
+    const dlDoc = docs.find((d) => d.title.toLowerCase().includes('driving'))
+
     const fieldMap: Record<ConsentField, { label: string; realValue: string }> = {
       fullName: { label: 'Full Legal Name', realValue: user.name },
-      dateOfBirth: { label: 'Date of Birth', realValue: '14 Aug 1988' },
-      gender: { label: 'Gender', realValue: 'Male' },
+      dateOfBirth: { label: 'Date of Birth', realValue: identity.dateOfBirth || 'On File' },
+      gender: { label: 'Gender', realValue: identity.gender || 'On File' },
       phone: { label: 'Contact Phone', realValue: user.phone },
       email: { label: 'Official Email', realValue: user.email },
-      address: { label: 'Permanent Address', realValue: `${user.city}, ${user.state} - ${user.pincode}` },
-      nationalId: { label: 'Aadhaar / National ID', realValue: user.nationalId },
-      panNumber: { label: 'Permanent Account Number (PAN)', realValue: 'ABCPS8819K' },
-      income: { label: 'Annual Certified Income', realValue: '₹14,50,000 / annum' },
-      educationStatus: { label: 'Highest Education', realValue: 'Bachelor of Engineering (B.E. Computer Science)' },
-      drivingLicense: { label: 'Driving License Number', realValue: 'KA-03-2016-00981' },
+      address: { label: 'Permanent Address', realValue: identity.address || `${user.city}, ${user.state} - ${user.pincode}` },
+      nationalId: { label: 'CiviqID / National ID', realValue: user.nationalId },
+      panNumber: { label: 'Permanent Account Number (PAN)', realValue: panDoc?.documentNumber || 'Verified on file' },
+      income: { label: 'Annual Certified Income', realValue: targetCiviqId === 'CIV-2026-004281' ? '₹14,50,000 / annum' : 'Self-declared tier' },
+      educationStatus: { label: 'Highest Education', realValue: docs.find((d) => d.category === 'education')?.title || 'On File' },
+      drivingLicense: { label: 'Driving License Number', realValue: dlDoc?.documentNumber || 'On File' },
     }
 
     const fields: Record<ConsentField, AuthorizedFieldData> = {} as Record<ConsentField, AuthorizedFieldData>
@@ -280,19 +312,23 @@ export const organizationService = {
 
   // Analytics
   async getAnalytics() {
-    const apps = civicStorage.getApplications()
-    const reqs = civicStorage.getConsentRequests()
-    const grants = civicStorage.getAccessGrants()
+    const apps = civicStorage.getAllCitizenApplications()
+    const reqs = await this.getAccessRequests()
+    const grants = civicStorage.getAllCitizenAccessGrants()
+
+    const respondedReqs = reqs.filter((r) => r.status !== 'pending')
+    const approvedReqs = reqs.filter((r) => r.status === 'approved' || r.status === 'partially_approved')
+    const approvalRate = respondedReqs.length > 0 ? Math.round((approvedReqs.length / respondedReqs.length) * 100) : 100
 
     return {
-      totalApplications: apps.length + 14,
-      pendingApplications: apps.filter((a) => a.status === 'under_review' || a.status === 'action_required').length + 3,
+      totalApplications: apps.length,
+      pendingApplications: apps.filter((a) => a.status === 'under_review' || a.status === 'action_required' || a.status === 'submitted' || a.status === 'in-progress').length,
       avgProcessingDays: 3.4,
-      consentApprovalRate: 84.5,
+      consentApprovalRate: approvalRate,
       activeGrantsCount: grants.filter((g) => g.status === 'active').length,
       expiringGrantsCount: grants.filter((g) => g.status === 'expiring_soon').length,
       totalConsentRequests: reqs.length,
-      approvedRequestsCount: reqs.filter((r) => r.status === 'approved' || r.status === 'partially_approved').length,
+      approvedRequestsCount: approvedReqs.length,
       deniedRequestsCount: reqs.filter((r) => r.status === 'denied').length,
     }
   },

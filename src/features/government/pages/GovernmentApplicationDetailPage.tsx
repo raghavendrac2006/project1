@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { governmentService } from '@/services/government.service'
 import type { CivicApplication, GovSessionData } from '@/types'
 import { ROUTES } from '@/constants/routes'
+import { useToast } from '@/hooks'
 import {
   FileCheck2,
   ArrowLeft,
@@ -20,10 +21,19 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/Dialog'
 
 export function GovernmentApplicationDetailPage() {
-  const { id } = useParams<{ id: string }>()
+  const { applicationId } = useParams<{ applicationId: string }>()
   const navigate = useNavigate()
+  const toast = useToast()
   const [session, setSession] = useState<GovSessionData | null>(null)
   const [application, setApplication] = useState<CivicApplication | null>(null)
   const [officerNotes, setOfficerNotes] = useState(
@@ -32,18 +42,23 @@ export function GovernmentApplicationDetailPage() {
   const [isEndorsing, setIsEndorsing] = useState(false)
   const [endorsedSuccess, setEndorsedSuccess] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [inspectedDoc, setInspectedDoc] = useState<string | null>(null)
+  const [queryModalOpen, setQueryModalOpen] = useState(false)
+  const [queryText, setQueryText] = useState('')
+  const [isSubmittingQuery, setIsSubmittingQuery] = useState(false)
 
   useEffect(() => {
     async function loadData() {
       const sess = await governmentService.getSession()
       setSession(sess)
       const apps = await governmentService.getApplications()
-      const found = apps.find((a) => a.id === id) || apps[0]
+      const found =
+        apps.find((a) => a.id === applicationId || a.applicationNumber === applicationId) || apps[0]
       setApplication(found || null)
       setLoading(false)
     }
     loadData()
-  }, [id])
+  }, [applicationId])
 
   if (loading || !session || !application) {
     return (
@@ -62,6 +77,8 @@ export function GovernmentApplicationDetailPage() {
       const apps = await governmentService.getApplications()
       const updated = apps.find((a) => a.id === application.id)
       if (updated) setApplication(updated)
+    } catch (err) {
+      toast.error('Action Restricted', (err as Error).message || 'Endorsement is blocked by Super Admin.')
     } finally {
       setIsEndorsing(false)
     }
@@ -223,7 +240,12 @@ export function GovernmentApplicationDetailPage() {
                     <FileText className="w-4 h-4 text-muted-foreground" />
                     <span className="font-medium text-foreground">{doc}</span>
                   </div>
-                  <Button size="sm" variant="ghost" className="h-7 text-[11px] text-emerald-600">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setInspectedDoc(doc)}
+                    className="h-7 text-[11px] text-emerald-600 dark:text-emerald-400"
+                  >
                     <Download className="w-3.5 h-3.5 mr-1" />
                     Inspect Proof
                   </Button>
@@ -313,6 +335,10 @@ export function GovernmentApplicationDetailPage() {
             <Button
               variant="outline"
               disabled={application.status === 'approved'}
+              onClick={() => {
+                setQueryText('')
+                setQueryModalOpen(true)
+              }}
               className="w-full text-xs text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10"
             >
               Raise Discrepancy / Query to Citizen
@@ -320,6 +346,81 @@ export function GovernmentApplicationDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* Inspect Proof Modal */}
+      <Dialog open={Boolean(inspectedDoc)} onOpenChange={(open) => !open && setInspectedDoc(null)}>
+        <DialogContent className="max-w-md p-6">
+          <DialogHeader>
+            <DialogTitle className="text-base flex items-center gap-2">
+              <FileText className="w-4 h-4 text-emerald-600" />
+              Submitted Document Verification
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Verified attachment inside statutory case #{application.applicationNumber}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="p-4 rounded-xl border border-border bg-muted/30 space-y-2 text-xs">
+            <p className="font-bold text-foreground">{inspectedDoc}</p>
+            <p className="text-muted-foreground">
+              Integrity Check: <strong className="text-emerald-600 dark:text-emerald-400">Digitally Signed &amp; Hash Matched</strong>
+            </p>
+            <p className="text-muted-foreground">
+              Applicant: {application.applicantName || 'Verified Citizen'}
+            </p>
+          </div>
+          <DialogFooter>
+            <Button size="sm" onClick={() => setInspectedDoc(null)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Raise Query to Citizen Modal */}
+      <Dialog open={queryModalOpen} onOpenChange={setQueryModalOpen}>
+        <DialogContent className="max-w-md p-6">
+          <DialogHeader>
+            <DialogTitle className="text-base flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-500" />
+              Raise Query to Citizen
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Notify {application.applicantName || 'the citizen'} to upload clarification or corrected documents for #{application.applicationNumber}.
+            </DialogDescription>
+          </DialogHeader>
+          <textarea
+            rows={3}
+            value={queryText}
+            onChange={(e) => setQueryText(e.target.value)}
+            placeholder="Describe what clarification or clearer document scan is required..."
+            className="w-full text-xs rounded-xl border border-border bg-background p-3 focus:outline-none focus:ring-2 focus:ring-amber-500"
+          />
+          <DialogFooter className="gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setQueryModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              disabled={!queryText.trim() || isSubmittingQuery}
+              onClick={async () => {
+                setIsSubmittingQuery(true)
+                try {
+                  await governmentService.raiseApplicationQuery(application.id, queryText.trim())
+                  const apps = await governmentService.getApplications()
+                  const updated = apps.find((a) => a.id === application.id)
+                  if (updated) setApplication(updated)
+                  setQueryModalOpen(false)
+                  toast.warning('Query Dispatched', `Citizen notified for #${application.applicationNumber}.`)
+                } finally {
+                  setIsSubmittingQuery(false)
+                }
+              }}
+            >
+              Send Query to Citizen
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

@@ -72,22 +72,24 @@ export function GovernmentDashboardPage() {
         <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none">
           <Landmark className="w-48 h-48 text-emerald-400" />
         </div>
-        
+
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-full bg-emerald-800/80 text-emerald-200 text-xs font-semibold uppercase tracking-wider border border-emerald-700">
+                {session.jurisdictionContext ? `${session.jurisdictionContext.code} · ` : ''}
                 {session.department.code} • Tier-1 Official
               </span>
               <span className="text-xs text-slate-300 font-mono">
-                Clearance: SECRET-CIVIC
+                {session.jurisdictionContext?.portalName || 'Clearance: SECRET-CIVIC'}
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
               {session.official.name}
             </h1>
             <p className="text-sm text-slate-300 max-w-2xl">
-              {session.official.designation} — {session.department.name}. All actions taken here are certified under statutory authority.
+              {session.official.designation} — {session.department.name}
+              {session.jurisdictionContext ? ` (${session.jurisdictionContext.name})` : ''}. All actions taken here are certified under statutory authority.
             </p>
           </div>
 
@@ -108,6 +110,38 @@ export function GovernmentDashboardPage() {
               Review Backlog
             </Button>
           </div>
+        </div>
+      </div>
+
+      {/* Statutory Access Scope Strip */}
+      <div className="rounded-xl border border-border bg-card px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+        <div className="flex items-center gap-2.5 text-xs">
+          <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <div>
+            <span className="font-bold text-foreground">Statutory Access Scope: </span>
+            <span className="text-muted-foreground">
+              {session.department.adminDirectiveNote ||
+                `Isolated access active for ${session.jurisdictionContext?.name || 'Central'} · ${session.department.name}. Cross-ministry access is locked.`}
+            </span>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <Badge
+            variant="outline"
+            className={
+              session.department.accessStatus === 'restricted'
+                ? 'text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                : 'text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+            }
+          >
+            {session.department.accessStatus === 'restricted' ? 'Restricted Mode' : 'Full Access Authorized'}
+          </Badge>
+          {session.department.permissions?.canGazetteServices !== false && (
+            <Badge variant="outline" className="text-[10px]">Gazette Authority</Badge>
+          )}
+          {session.department.permissions?.canEndorseApplications !== false && (
+            <Badge variant="outline" className="text-[10px]">Endorsement Rights</Badge>
+          )}
         </div>
       </div>
 
@@ -211,8 +245,8 @@ export function GovernmentDashboardPage() {
                       item.status === 'cleared'
                         ? 'success'
                         : item.status === 'flagged'
-                        ? 'destructive'
-                        : 'warning'
+                          ? 'destructive'
+                          : 'warning'
                     }
                   >
                     {item.status.toUpperCase()}
@@ -306,8 +340,8 @@ export function GovernmentDashboardPage() {
                       app.status === 'approved'
                         ? 'success'
                         : app.status === 'rejected'
-                        ? 'destructive'
-                        : 'warning'
+                          ? 'destructive'
+                          : 'warning'
                     }
                   >
                     {app.status}

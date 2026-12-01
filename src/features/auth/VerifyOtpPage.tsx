@@ -16,9 +16,17 @@ export function VerifyOtpPage() {
   const navigate = useNavigate()
   const location = useLocation()
 
-  // Cast safely
-  const locationState = location.state as { phone?: string } | null
-  const phone = locationState?.phone || '9845012345'
+  const pendingReg = authService.getPendingRegistrationInfo()
+  const locationState = location.state as {
+    channel?: 'phone' | 'email'
+    destination?: string
+    demoOtp?: string
+    fullName?: string
+  } | null
+
+  const channel = locationState?.channel || pendingReg?.channel || 'phone'
+  const destination = locationState?.destination || pendingReg?.destination || ''
+  const [demoOtp, setDemoOtp] = useState(locationState?.demoOtp || pendingReg?.demoOtp || '')
 
   useEffect(() => {
     inputRefs.current[0]?.focus()
@@ -71,8 +79,11 @@ export function VerifyOtpPage() {
 
     setIsLoading(true)
     try {
-      await verifyOtp(fullOtp)
-      toast.success('Security Code Verified', 'Welcome to CiviqOne Digital Civic OS.')
+      const session = await verifyOtp(fullOtp)
+      toast.success(
+        `CiviqID Issued: ${session.user.nationalId}`,
+        `Welcome ${session.user.name}. Your private citizen vault is ready.`
+      )
       navigate(ROUTES.APP.DASHBOARD, { replace: true })
     } catch (err) {
       toast.error('Verification Failed', err instanceof Error ? err.message : 'Invalid code.')
@@ -84,29 +95,36 @@ export function VerifyOtpPage() {
   const handleResend = async () => {
     if (timer > 0) return
     try {
-      await authService.resendOtp(phone)
+      const res = await authService.resendOtp(destination)
+      setDemoOtp(res.code)
       setTimer(45)
-      toast.info('New Code Dispatched', `A fresh 6-digit OTP has been sent to ${phone}.`)
+      toast.info('New Code Dispatched', `A fresh 6-digit OTP was sent to ${destination} (Demo OTP: ${res.code})`)
     } catch (err) {
       toast.error('Resend Failed', err instanceof Error ? err.message : 'Could not resend OTP.')
     }
   }
 
   const handleFillTestCode = () => {
-    const testCode = ['1', '2', '3', '4', '5', '6']
-    setOtpValues(testCode)
-    handleVerify('123456')
+    if (!demoOtp) return
+    const digits = demoOtp.split('').slice(0, 6)
+    setOtpValues(digits)
+    handleVerify(demoOtp)
   }
+
+  const maskedDest =
+    channel === 'email'
+      ? destination.replace(/(.{2}).+(@.+)/, '$1••••$2')
+      : `+91 ••••••${destination.slice(-4)}`
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 sm:p-8 bg-background">
       <div className="w-full max-w-md space-y-6">
         <Link
-          to={ROUTES.AUTH.LOGIN}
+          to={ROUTES.AUTH.REGISTER}
           className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Sign In
+          Back to Registration
         </Link>
 
         <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-elevation text-center">
@@ -115,14 +133,13 @@ export function VerifyOtpPage() {
           </div>
 
           <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
-            Two-Factor Verification
+            Verify {channel === 'email' ? 'Email' : 'Mobile'} OTP
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
-            Enter the 6-digit secure authorization code dispatched to{' '}
-            <span className="font-semibold text-foreground">••••••{phone.slice(-4)}</span>
+            Enter the 6-digit security code sent to{' '}
+            <span className="font-semibold text-foreground">{maskedDest}</span> to activate your CiviqID.
           </p>
 
-          {/* 6 OTP Input Boxes */}
           <div className="flex justify-center gap-2 sm:gap-3 my-8" onPaste={handlePaste}>
             {otpValues.map((digit, idx) => (
               <input
@@ -151,13 +168,14 @@ export function VerifyOtpPage() {
             disabled={otpValues.join('').length !== 6}
           >
             <ShieldCheck className="w-4 h-4 mr-2" />
-            Authenticate Session
+            Verify &amp; Issue My CiviqID
           </Button>
 
-          {/* Resend Timer */}
           <div className="mt-6 flex items-center justify-center gap-2 text-xs text-muted-foreground">
             {timer > 0 ? (
-              <span>Resend security code in <strong className="text-foreground">{timer}s</strong></span>
+              <span>
+                Resend security code in <strong className="text-foreground">{timer}s</strong>
+              </span>
             ) : (
               <button
                 onClick={handleResend}
@@ -169,15 +187,16 @@ export function VerifyOtpPage() {
             )}
           </div>
 
-          {/* One-click test helper */}
-          <div className="mt-6 pt-4 border-t border-border/60">
-            <button
-              onClick={handleFillTestCode}
-              className="text-[11px] font-semibold text-primary hover:underline"
-            >
-              Use demo verification code (123456)
-            </button>
-          </div>
+          {demoOtp && (
+            <div className="mt-6 pt-4 border-t border-border/60">
+              <button
+                onClick={handleFillTestCode}
+                className="text-[11px] font-semibold text-primary hover:underline font-mono"
+              >
+                Autofill Dispatched Demo OTP ({demoOtp})
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

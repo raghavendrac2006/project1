@@ -79,7 +79,7 @@ export function ForgotPasswordPage() {
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 my-6 text-left">
               <Input
                 label="Registered Email or Mobile"
-                placeholder="rajesh.sharma@civicmail.gov.in"
+                placeholder="name@example.com or 10-digit mobile"
                 leftIcon={<Mail className="w-4 h-4" />}
                 error={errors.identifier?.message}
                 {...register('identifier')}

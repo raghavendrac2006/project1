@@ -23,8 +23,8 @@ export interface ReceiptPrintData {
 export async function generateAndPrintReceipt(payment: CivicPayment | ReceiptPrintData) {
   const receiptNumber = payment.receiptNumber || `REC-2026-${Math.floor(100000 + Math.random() * 900000)}`
   const paidDate = payment.paidDate || new Date().toISOString().split('T')[0]
-  const payerName = 'payerName' in payment && payment.payerName ? payment.payerName : 'Rajesh K. Sharma'
-  const payerIdMasked = 'payerIdMasked' in payment && payment.payerIdMasked ? payment.payerIdMasked : '•••• •••• 4912 (Aadhaar UIDAI Verified)'
+  const payerName = 'payerName' in payment && payment.payerName ? payment.payerName : 'Verified Citizen'
+  const payerIdMasked = 'payerIdMasked' in payment && payment.payerIdMasked ? payment.payerIdMasked : 'Verified CiviqID'
   const department = payment.department || 'Statutory Civic Authority'
   const title = payment.title || 'Municipal Tariff & Settlement'
   const paymentMethod = payment.paymentMethod || 'Bharat BillPay (UPI / NetBanking)'

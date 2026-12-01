@@ -34,8 +34,6 @@ export function GovernmentSidebar({ collapsed, onToggleCollapse }: GovernmentSid
     { label: 'Applications Ledger', path: ROUTES.GOVERNMENT.APPLICATIONS, icon: Layers },
     { label: 'Verification Desk', path: ROUTES.GOVERNMENT.VERIFICATION, icon: CheckCircle2 },
     { label: 'Citizen Case Records', path: ROUTES.GOVERNMENT.CITIZENS, icon: Users },
-    { label: 'Official Gazettes & Docs', path: ROUTES.GOVERNMENT.DOCUMENTS, icon: FileCheck },
-    { label: 'Citizen Notifications', path: ROUTES.GOVERNMENT.NOTIFICATIONS, icon: Bell },
     { label: 'Pendency & SLA Reports', path: ROUTES.GOVERNMENT.REPORTS, icon: BarChart3 },
     { label: 'Official Audit Ledger', path: ROUTES.GOVERNMENT.AUDIT_LOG, icon: ShieldCheck },
     { label: 'Department Settings', path: ROUTES.GOVERNMENT.SETTINGS, icon: Settings },

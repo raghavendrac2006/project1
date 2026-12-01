@@ -1,0 +1,329 @@
+================================================================================
+CIVIQONE (SAMAGRA) - 1ST REVIEW PRESENTATION (12 SLIDES)
+Sovereign Identity & Digital Civic Operating System
+================================================================================
+
+--------------------------------------------------------------------------------
+SLIDE 1: TITLE SLIDE
+--------------------------------------------------------------------------------
+Title:
+CiviqOne (SAMAGRA) - Sovereign Identity & Digital Civic Operating System
+
+Subtitle:
+1st Project Review: Problem Definition, Architecture & Phase-1 Implementation
+
+Key Info:
+- Domain: Self-Sovereign Digital Identity, Privacy-Preserving Consent & Civic Tech
+- Architecture: React 19 + TypeScript Frontend | FastAPI + SQLAlchemy Backend | Container-Ready (Docker & Nginx)
+- Presenter(s) / Team: [Add Team Names & Roll Numbers]
+- Guide / Date: [Add Guide Name & Review Date]
+
+Speaker Notes:
+Welcome to the 1st review of CiviqOne (SAMAGRA). Our project addresses how
+citizens store, share, and revoke personal identity data across banks, private
+institutions, and government departments without surrendering ownership to
+centralized data honeypots.
+
+
+--------------------------------------------------------------------------------
+SLIDE 2: PROBLEM STATEMENT & MOTIVATION
+--------------------------------------------------------------------------------
+Title:
+Why Digital Identity Needs a Paradigm Shift
+
+Bullet Points:
+- Centralized Data Honeypots: Citizens repeatedly upload full document copies
+  (Aadhaar, PAN, Income Proof) to third-party servers, increasing breach impact.
+- Over-Sharing PII: Proving a simple claim (e.g., Age > 18 or State Resident)
+  forces disclosure of full identity records.
+- Zero Post-Share Control: Once data is shared, citizens have no real-time
+  visibility into who holds it, why it was accessed, or how to revoke it.
+- Fragmented Civic Workflows: Separate portals, language barriers, and opaque
+  application tracking slow down government and institutional verification.
+
+Speaker Notes:
+Today, opening a bank account or verifying eligibility requires handing over
+full copies of sensitive IDs. Once shared, citizens lose visibility and
+control. CiviqOne flips this model so institutions request only minimal
+attributes, and citizens can inspect or revoke access in one click.
+
+
+--------------------------------------------------------------------------------
+SLIDE 3: OBJECTIVES & PROJECT SCOPE
+--------------------------------------------------------------------------------
+Title:
+Project Objectives & Core Value Proposition
+
+Bullet Points:
+1. Citizen Data Sovereignty: Unified command center for digital credentials,
+   biometrics, and institutional permissions.
+2. Granular Dynamic Consent: Attribute-level approvals (e.g., share Income,
+   hide Address) with time-bound expiry and one-click revocation.
+3. Zero-Knowledge Selective Disclosure: Predicate-based verification
+   commitments without exposing raw PII.
+4. Tamper-Evident Auditability: SHA-256 signed consent receipts and Merkle-root
+   audit logs aligned with DPDP Act 2023 & GDPR.
+5. Unified Multi-Portal Ecosystem: Connects Citizens, Institutions, Government
+   Officers, and Platform Admins on one platform.
+
+Speaker Notes:
+Our scope covers both the citizen-facing privacy workspace and the verifier and
+admin portals needed to demonstrate end-to-end consent lifecycles.
+
+
+--------------------------------------------------------------------------------
+SLIDE 4: EXISTING SYSTEM VS. PROPOSED SYSTEM (GAP ANALYSIS)
+--------------------------------------------------------------------------------
+Title:
+Existing Systems vs. Proposed Solution
+
+Comparison:
+1. Data Control
+   - Existing KYC / Civic Portals: Institution-owned copies
+   - CiviqOne (Proposed): Citizen-owned sovereign dossier
+
+2. Disclosure Scope
+   - Existing KYC / Civic Portals: Full document / all attributes
+   - CiviqOne (Proposed): Attribute-level & ZKP predicate proofs
+
+3. Revocation
+   - Existing KYC / Civic Portals: Manual email / support tickets
+   - CiviqOne (Proposed): Instant 1-click programmatic revocation
+
+4. Audit Trail
+   - Existing KYC / Civic Portals: Internal, opaque logs
+   - CiviqOne (Proposed): SHA-256 signed receipts & Merkle audit root
+
+5. Accessibility
+   - Existing KYC / Civic Portals: Mostly English-only forms
+   - CiviqOne (Proposed): 9-language AI Civic Assistant & voice input
+
+Speaker Notes:
+Compared to conventional document-upload portals, CiviqOne enforces data
+minimization at the policy and request layers and gives citizens real-time
+cryptographic receipts.
+
+
+--------------------------------------------------------------------------------
+SLIDE 5: SYSTEM ARCHITECTURE & CODEBASE DESIGN
+--------------------------------------------------------------------------------
+Title:
+System Architecture & Domain-Driven Design
+
+Visual to Include:
+- System Architecture 3-tier block diagram (React SPA -> FastAPI -> PostgreSQL/SQLite)
+
+Bullet Points:
+- Frontend Architecture (Domain-Driven Feature Isolation - DDFI):
+  * Self-contained feature modules under src/features/ with clean barrel exports
+    and isolated src/services/ data abstraction.
+  * Dual-mode ApiClient (src/services/apiClient.ts): Supports live FastAPI
+    backend (VITE_USE_MOCK=false) or local-first offline mock fallback
+    (VITE_USE_MOCK=true).
+- Backend & Container Infrastructure:
+  * RESTful FastAPI service (backend/app/main.py) with SQLAlchemy ORM & Alembic.
+  * Containerized local stack via docker-compose.yml (PostgreSQL 16, FastAPI,
+    Nginx/React).
+
+Speaker Notes:
+Two key architectural choices from Phase 1 are DDFI on the frontend (preventing
+team merge conflicts) and the dual-mode ApiClient so the UI works seamlessly in
+both standalone demo mode and full-stack backend mode.
+
+
+--------------------------------------------------------------------------------
+SLIDE 6: TECHNOLOGY STACK & TOOLS
+--------------------------------------------------------------------------------
+Title:
+Tools, Frameworks & Libraries Used
+
+Bullet Points:
+- Frontend:
+  * React 19, TypeScript, Vite 5, Tailwind CSS
+  * Radix UI primitives, Framer Motion, TanStack React Query
+  * React Router v7, React Hook Form + Zod validation
+- Backend:
+  * Python, FastAPI, Uvicorn, SQLAlchemy 2.0, Pydantic v2, Alembic
+  * Authentication & Crypto: python-jose (JWT), passlib[bcrypt]
+- Database & DevOps:
+  * SQLite (local zero-dependency testing), PostgreSQL 16 (Docker / Prod)
+  * Docker, Docker Compose, Nginx
+- Browser Security APIs:
+  * Web Crypto API (window.crypto.subtle for SHA-256)
+  * WebAuthn / FIDO2 (PublicKeyCredential)
+- Testing & Code Quality:
+  * Oxlint, TypeScript compiler (tsc -b), Pytest + HTTPX
+
+Speaker Notes:
+The entire stack uses strongly typed contracts—TypeScript and Zod on the
+frontend, and Pydantic and SQLAlchemy on the backend.
+
+
+--------------------------------------------------------------------------------
+SLIDE 7: MULTI-ROLE CIVIC ECOSYSTEM (4 PORTALS)
+--------------------------------------------------------------------------------
+Title:
+Role-Based Portals & Access Isolation
+
+Bullet Points:
+1. Citizen Sovereign Portal (/app/*):
+   Dashboard, Sovereign ID Card, Document Vault, Privacy & Consent Hub, Family
+   Delegation, Civic Services, Applications, Benefits, Journey Tracker, Security.
+2. Institutional Verifier Portal (/organization/*):
+   Access Requests, Policy Templates, ZKP Studio (/organization/zkp), Consent
+   Receipts, Compliance, Trust & Developer API Keys.
+3. Government Officer Portal (/government/*):
+   Department Services, Citizen Verification Queue, Document Review, Reports &
+   Audit Logs.
+4. Super Admin Portal (/admin/*):
+   User/Organization/Government governance, Service Catalog, Global Audit &
+   System Settings.
+- Route Protection:
+  Dedicated AuthGuard, OrganizationGuard, GovernmentGuard, and AdminGuard.
+
+Speaker Notes:
+Rather than building only a citizen mockup, we structured all four stakeholder
+portals with dedicated route guards so an institutional request can be reviewed,
+approved, and audited end-to-end.
+
+
+--------------------------------------------------------------------------------
+SLIDE 8: CORE IMPLEMENTED FEATURES (FRONTEND SHOWCASE)
+--------------------------------------------------------------------------------
+Title:
+Phase-1 Frontend Modules Implemented
+
+Visuals to Include:
+- docs/screenshots/01-citizen-dashboard.png
+- docs/screenshots/02-sovereign-id-card.png
+- docs/screenshots/03-consent-management.png
+- docs/screenshots/04-document-vault.png
+
+Bullet Points:
+- Citizen Command Center & Intelligence:
+  Dynamic Privacy Health Score (computed from exposed vs. total consent
+  fields), active grant counters, expiring document alerts, anomaly checks.
+- Digital Sovereign Card:
+  Dual-sided smart ID card with SVG guilloche security pattern and dynamic QR.
+- Consent & Policy Management:
+  Attribute-level policy bundles (e.g., Health Insurance Underwriting, Credit
+  Risk Lite) with retention days, granular toggles, and instant revocation.
+- Encrypted Document Vault:
+  Categorized credential storage with expiry tracking and SHA-256 verification.
+
+Speaker Notes:
+These core citizen and institution screens are already running live locally.
+For example, the Privacy Health Score recalculates dynamically whenever a
+citizen grants or revokes field-level permissions.
+
+
+--------------------------------------------------------------------------------
+SLIDE 9: SECURITY, CRYPTOGRAPHY & PRIVACY DESIGN
+--------------------------------------------------------------------------------
+Title:
+Cryptographic & Authentication Architecture
+
+Bullet Points:
+- Biometric / Hardware Step-Up (webauthn.service.ts):
+  Browser-native WebAuthn / FIDO2 integration supporting platform authenticators
+  (Windows Hello, Touch ID / Face ID) and hardware security keys.
+- SHA-256 & Canonicalization (src/lib/crypto.ts):
+  Deterministic object canonicalization (canonicalize) and Web Crypto SHA-256
+  digests (sha256).
+- ZKP Commitment Primitives:
+  generateProofCommitment() creates salted circuit proof hashes and nullifier
+  hashes for selective-disclosure attestations.
+- Merkle Audit & Receipt Signing:
+  generateAuditMerkleRoot() builds binary Merkle tree roots over audit leaves;
+  signStatutoryReceipt() signs consent and fee receipts.
+- Statutory Compliance:
+  Designed around purpose limitation, data minimization, and retention policies
+  (DPDP Act 2023 & GDPR).
+
+Speaker Notes:
+For our 1st review, we implemented client-side cryptographic primitives using
+the browser's native Web Crypto API and WebAuthn APIs rather than ad-hoc hashing.
+
+
+--------------------------------------------------------------------------------
+SLIDE 10: BACKEND APIS, DATA MODELS & TESTING PROGRESS
+--------------------------------------------------------------------------------
+Title:
+FastAPI Backend, Database Schema & Test Coverage
+
+Bullet Points:
+- API Routers (backend/app/api/v1/api.py) - 8 modular /api/v1 endpoints:
+  /auth, /citizen, /documents, /access-requests, /active-access,
+  /access-history, /notifications, /institution (+ /health).
+- Relational ORM Models (backend/app/models/):
+  User, CitizenProfile, Institution, DataDomain, AccessRequest (PENDING,
+  APPROVED, DENIED, ACTIVE, EXPIRED, REVOKED), Consent, ActiveAccess, Audit.
+- Automated Backend Test Suite (backend/tests/):
+  12 pytest test modules covering health checks, authentication, policy engine,
+  minimum data enforcement, domain isolation, citizen cross-access protection,
+  access lifecycle, and audit/notifications.
+
+Speaker Notes:
+On the backend, we have structured FastAPI endpoints, SQLAlchemy models for the
+consent state machine, and 13 pytest test modules covering access control and
+data minimization rules.
+
+
+--------------------------------------------------------------------------------
+SLIDE 11: INCLUSIVITY & LIVE LOCAL DEMO PLAN
+--------------------------------------------------------------------------------
+Title:
+Multilingual AI Assistant & Demo Walkthrough
+
+Visual to Include:
+- docs/screenshots/05-institution-portal.png + Live Browser Demo
+
+Bullet Points:
+- 9-Language Civic Assistant (CitizenFloatingChatbot.tsx):
+  * Supports English, Hindi, Telugu, Tamil, Kannada, Malayalam, Bengali,
+    Marathi, and Gujarati.
+  * Speech-recognition support (BCP-47 locale mapping) and quick-action routing
+    for grievance filing, license renewal, and application tracking.
+- 1st Review Live Demo Flow (http://localhost:5173/):
+  1. Launch Citizen Portal via demo login.
+  2. Inspect Digital Sovereign Card & Privacy Health Score.
+  3. Review or revoke an active consent grant and view the generated receipt.
+  4. Switch language in the Floating Civic Assistant & open Institutional
+     Verifier Portal (/organization/login).
+
+Speaker Notes:
+Inclusivity is essential for civic platforms, so our floating AI assistant
+supports 9 Indian languages with voice input and direct navigation into citizen
+workflows. Now we can show a quick live walkthrough on localhost.
+
+
+--------------------------------------------------------------------------------
+SLIDE 12: CURRENT STATUS, CHALLENGES & NEXT-PHASE ROADMAP
+--------------------------------------------------------------------------------
+Title:
+Progress Summary & Roadmap for Next Reviews
+
+Bullet Points:
+- Completed for 1st Review:
+  * Multi-portal React/TypeScript UI with DDFI architecture & local mock engine.
+  * FastAPI REST API scaffolding, ORM models, Alembic migrations, Docker Compose
+    configuration, and 12-file pytest suite.
+  * Web Crypto / WebAuthn service layer and 9-language Civic Assistant UI.
+- Challenges Addressed:
+  * Preventing cross-portal code conflicts (solved via DDFI & barrel exports).
+  * Keeping UI testable without cloud dependencies (solved via VITE_USE_MOCK).
+- Next-Phase Roadmap:
+  * Wire all frontend portals end-to-end with live FastAPI + PostgreSQL
+    (VITE_USE_MOCK=false).
+  * Integrate server-side ZK-SNARK / BBS+ cryptographic proof verification.
+  * Complete production container deployment & automated CI/CD testing.
+
+Speaker Notes:
+To summarize, Phase 1 delivers the full architecture, 4 portal foundations,
+cryptographic utilities, FastAPI backend structure, and a working local demo.
+In Phase 2, we will complete live full-stack persistence, server-side ZKP
+verification, and cloud deployment. Thank you—we are ready for questions.
+
+================================================================================
+END OF PRESENTATION NOTES
+================================================================================

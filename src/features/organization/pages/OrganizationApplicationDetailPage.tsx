@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/Dialog'
 import { organizationService, type CitizenAuthorizedProfile } from '@/services/organization.service'
+import { civicStorage } from '@/services/storage'
 import { realtimeBus } from '@/services/eventBus'
 import { useToast } from '@/hooks'
 import { ROUTES } from '@/constants/routes'
@@ -93,7 +94,13 @@ export function OrganizationApplicationDetailPage() {
       const app = await organizationService.getApplicationById(applicationId)
       if (app) {
         setApplication(app)
-        const prof = await organizationService.getCitizenAuthorizedProfile('usr_civiqone_99182')
+        const matchedAccount =
+          civicStorage.getCitizenAccounts().find(
+            (a) => a.name.toLowerCase() === (app.applicantName || '').toLowerCase()
+          ) || civicStorage.getCitizenAccounts()[0]
+        const prof = await organizationService.getCitizenAuthorizedProfile(
+          matchedAccount?.civiqId || 'usr_civiqone_99182'
+        )
         setProfile(prof)
       }
     } finally {
@@ -129,9 +136,10 @@ export function OrganizationApplicationDetailPage() {
     e.preventDefault()
     if (!application) return
 
+    const session = civicStorage.getOrgSession()
     await organizationService.createAccessRequest({
-      organizationId: 'org_apex_health',
-      organizationName: 'Apex Health & Life Insurers',
+      organizationId: session?.organization.id || 'org_apex_health',
+      organizationName: session?.organization.name || 'Apex Health & Life Insurers',
       organizationLogo: '',
       serviceId: application.serviceId,
       serviceName: application.serviceName,
@@ -139,8 +147,8 @@ export function OrganizationApplicationDetailPage() {
       requestedFields: selectedExtraFields,
       requestedDocuments: ['Income Tax Return Acknowledgement'],
       durationDays: 30,
-      citizenId: 'usr_civiqone_99182',
-      citizenName: 'Rajesh K. Sharma',
+      citizenId: profile?.citizenId || 'CIV-2026-004281',
+      citizenName: application.applicantName || profile?.fullName || 'Citizen Applicant',
     })
 
     success(
@@ -220,7 +228,7 @@ export function OrganizationApplicationDetailPage() {
             {application.serviceName}
           </h1>
           <p className="text-xs text-muted-foreground mt-1">
-            Submitted by <strong>Rajesh K. Sharma</strong> on {new Date(application.submittedAt).toLocaleDateString()}
+            Submitted by <strong>{application.applicantName || profile?.fullName || 'Citizen Applicant'}</strong> on {new Date(application.submittedAt).toLocaleDateString()}
           </p>
         </div>
 
@@ -475,7 +483,7 @@ export function OrganizationApplicationDetailPage() {
               1-Click Casework Query Dispatcher
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Dispatch an official clarification query directly into Rajesh K. Sharma&apos;s citizen portal inbox.
+              Dispatch an official clarification query directly into {application.applicantName || profile?.fullName || 'the citizen'}&apos;s citizen portal inbox.
             </DialogDescription>
           </DialogHeader>
 
@@ -550,7 +558,7 @@ export function OrganizationApplicationDetailPage() {
           <DialogHeader>
             <DialogTitle className="text-lg font-bold">Request Additional Data Access</DialogTitle>
             <DialogDescription className="text-xs">
-              Dispatch a formal consent request to <strong>Rajesh K. Sharma</strong> for supplementary verification fields.
+              Dispatch a formal consent request to <strong>{application.applicantName || profile?.fullName || 'Citizen Applicant'}</strong> for supplementary verification fields.
             </DialogDescription>
           </DialogHeader>
 

@@ -1,10 +1,45 @@
 import React, { useState, Suspense } from 'react'
 import { Outlet } from 'react-router-dom'
+import {
+  LayoutDashboard,
+  Briefcase,
+  Layers,
+  Lock,
+  Users,
+  Cpu,
+  Scale,
+  Star,
+  FileText,
+  ClipboardCheck,
+  BrainCircuit,
+  ShieldAlert,
+  Code,
+  Settings,
+} from 'lucide-react'
 import { OrganizationSidebar } from './OrganizationSidebar'
 import { OrganizationHeader } from './OrganizationHeader'
+import { PortalMobileDrawer } from '@/components/layout/PortalMobileDrawer'
 import { CommandPalette } from '@/components/shared/CommandPalette'
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs'
 import { PageLoader } from '@/components/feedback/PageLoader'
+import { ROUTES } from '@/constants/routes'
+
+const ORG_DRAWER_ITEMS = [
+  { label: 'Operational Dashboard', path: ROUTES.ORGANIZATION.DASHBOARD, icon: LayoutDashboard },
+  { label: 'Service Management', path: ROUTES.ORGANIZATION.SERVICES, icon: Briefcase },
+  { label: 'Applications Queue', path: ROUTES.ORGANIZATION.APPLICATIONS, icon: Layers },
+  { label: 'Data Access Requests', path: ROUTES.ORGANIZATION.ACCESS_REQUESTS, icon: Lock },
+  { label: 'Authorized Citizens', path: ROUTES.ORGANIZATION.CITIZENS, icon: Users },
+  { label: 'Zero-Knowledge Studio', path: ROUTES.ORGANIZATION.ZKP_STUDIO, icon: Cpu },
+  { label: 'DPDP Compliance', path: ROUTES.ORGANIZATION.COMPLIANCE, icon: Scale },
+  { label: 'Trust Center', path: ROUTES.ORGANIZATION.TRUST, icon: Star },
+  { label: 'Policy Engine', path: ROUTES.ORGANIZATION.POLICIES, icon: FileText },
+  { label: 'Consent Receipts', path: ROUTES.ORGANIZATION.RECEIPTS, icon: ClipboardCheck },
+  { label: 'Operational Intelligence', path: ROUTES.ORGANIZATION.INTELLIGENCE, icon: BrainCircuit },
+  { label: 'Security Events', path: ROUTES.ORGANIZATION.SECURITY_EVENTS, icon: ShieldAlert },
+  { label: 'Developers & Webhooks', path: ROUTES.ORGANIZATION.DEVELOPERS, icon: Code },
+  { label: 'Settings', path: ROUTES.ORGANIZATION.SETTINGS, icon: Settings },
+]
 
 export function OrganizationShell() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -17,6 +52,14 @@ export function OrganizationShell() {
       <OrganizationSidebar
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
+      />
+
+      <PortalMobileDrawer
+        open={mobileNavOpen}
+        onClose={() => setMobileNavOpen(false)}
+        portalBadge="ORG"
+        subtitle="Enterprise Gateway"
+        items={ORG_DRAWER_ITEMS}
       />
 
       {/* Main Operational Canvas */}

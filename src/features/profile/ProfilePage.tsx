@@ -59,11 +59,17 @@ export function ProfilePage() {
       <div className="rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-card relative overflow-hidden">
         <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 relative z-10">
           <div className="relative">
-            <img
-              src={user?.avatar}
-              alt={user?.name}
-              className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover border-2 border-primary/40 shadow-lg"
-            />
+            {user?.avatar ? (
+              <img
+                src={user.avatar}
+                alt={user?.name || 'Citizen'}
+                className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover border-2 border-primary/40 shadow-lg"
+              />
+            ) : (
+              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-primary/10 text-primary border-2 border-primary/30 shadow-lg flex items-center justify-center font-display text-2xl font-extrabold">
+                {(user?.name || 'C').split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase()}
+              </div>
+            )}
             <div className="absolute -bottom-2 -right-2 bg-emerald-500 text-white rounded-full p-1.5 shadow-md">
               <ShieldCheck className="w-4 h-4" />
             </div>
@@ -72,26 +78,26 @@ export function ProfilePage() {
           <div className="flex-1 text-center sm:text-left space-y-2">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-foreground">
-                {user?.name}
+                {user?.name || 'Citizen'}
               </h1>
               <Badge variant="verified" size="sm">
-                <ShieldCheck className="w-3.5 h-3.5 mr-1" /> Sovereign Level 3
+                <ShieldCheck className="w-3.5 h-3.5 mr-1" /> {user?.verificationLevel || 'Verified Account'}
               </Badge>
             </div>
 
             <p className="text-xs text-muted-foreground font-mono">
-              CITIZEN ID: {user?.nationalId} • Member Since {user?.memberSince}
+              CIVIQ ID: {user?.nationalId || 'Not assigned'} • Member Since {user?.memberSince || '2026'}
             </p>
 
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-4 pt-2 text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5">
-                <Mail className="w-3.5 h-3.5 text-primary" /> {user?.email}
+                <Mail className="w-3.5 h-3.5 text-primary" /> {user?.email || 'No email'}
               </span>
               <span className="flex items-center gap-1.5">
-                <Phone className="w-3.5 h-3.5 text-primary" /> +91 {user?.phone}
+                <Phone className="w-3.5 h-3.5 text-primary" /> {user?.phone ? `+91 ${user.phone}` : 'No mobile'}
               </span>
               <span className="flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-primary" /> {user?.city}, {user?.state}
+                <MapPin className="w-3.5 h-3.5 text-primary" /> {[user?.city, user?.state].filter(Boolean).join(', ') || 'Location not set'}
               </span>
             </div>
           </div>
@@ -124,35 +130,44 @@ export function ProfilePage() {
 
       {/* Completeness Meter & Security Overview */}
       <div className="grid sm:grid-cols-2 gap-4">
-        <Card className="p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Profile Completeness
-            </span>
-            <span className="text-sm font-bold text-emerald-500">95% Complete</span>
-          </div>
-          <div className="w-full bg-muted rounded-full h-2 mt-2 overflow-hidden">
-            <div className="bg-emerald-500 h-full rounded-full w-[95%]" />
-          </div>
-          <p className="text-[11px] text-muted-foreground mt-2">
-            Aadhaar, PAN, Biometrics, and Residential Address verified. Add emergency contact to reach 100%.
-          </p>
-        </Card>
+        {(() => {
+          const checks = [Boolean(user?.name), Boolean(user?.email), Boolean(user?.phone), Boolean(user?.nationalId), Boolean(user?.city)]
+          const pct = Math.round((checks.filter(Boolean).length / checks.length) * 100)
+          const secScore = user?.securityScore ?? 85
+          return (
+            <>
+              <Card className="p-5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Profile Completeness
+                  </span>
+                  <span className="text-sm font-bold text-emerald-500">{pct}% Complete</span>
+                </div>
+                <div className="w-full bg-muted rounded-full h-2 mt-2 overflow-hidden">
+                  <div className="bg-emerald-500 h-full rounded-full transition-all" style={{ width: `${pct}%` }} />
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-2">
+                  {pct === 100 ? 'Your basic identity, contact, and address details are complete.' : 'Add your city and contact details to reach 100% profile completeness.'}
+                </p>
+              </Card>
 
-        <Card className="p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Account Security Integrity
-            </span>
-            <span className="text-sm font-bold text-primary">Score: 94/100</span>
-          </div>
-          <div className="w-full bg-muted rounded-full h-2 mt-2 overflow-hidden">
-            <div className="bg-primary h-full rounded-full w-[94%]" />
-          </div>
-          <p className="text-[11px] text-muted-foreground mt-2">
-            Hardware biometric 2FA active. Session logs monitored via Central Security Gateway.
-          </p>
-        </Card>
+              <Card className="p-5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Account Security
+                  </span>
+                  <span className="text-sm font-bold text-primary">Score: {secScore}/100</span>
+                </div>
+                <div className="w-full bg-muted rounded-full h-2 mt-2 overflow-hidden">
+                  <div className="bg-primary h-full rounded-full transition-all" style={{ width: `${secScore}%` }} />
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-2">
+                  CiviqID session protection active. Manage devices and login rules in Security &amp; Settings.
+                </p>
+              </Card>
+            </>
+          )
+        })()}
       </div>
 
       {/* Structured Profile Information */}
