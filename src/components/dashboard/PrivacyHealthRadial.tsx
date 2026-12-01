@@ -19,11 +19,11 @@ export function PrivacyHealthRadial({ score, className }: PrivacyHealthRadialPro
   const circumference = 2 * Math.PI * radius
   const strokeDashoffset = circumference - (pct / 100) * circumference
 
-  // Quality tier
+  // Quality tier in plain, reassuring language for everyday citizens
   const tier = useMemo(() => {
-    if (pct >= 85) return { label: 'Optimal Sovereign Protection', color: 'text-emerald-500', glow: 'rgba(16, 185, 129, 0.35)', badge: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20' }
-    if (pct >= 70) return { label: 'Standard Authorization', color: 'text-sky-500', glow: 'rgba(14, 165, 233, 0.35)', badge: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20' }
-    return { label: 'High Exposure Detected', color: 'text-amber-500', glow: 'rgba(245, 158, 11, 0.35)', badge: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20' }
+    if (pct >= 85) return { label: 'Strong Privacy', color: 'text-emerald-500', glow: 'rgba(16, 185, 129, 0.35)', badge: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20' }
+    if (pct >= 70) return { label: 'Protected', color: 'text-sky-500', glow: 'rgba(14, 165, 233, 0.35)', badge: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20' }
+    return { label: 'Review Permissions', color: 'text-amber-500', glow: 'rgba(245, 158, 11, 0.35)', badge: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20' }
   }, [pct])
 
   return (
@@ -88,33 +88,30 @@ export function PrivacyHealthRadial({ score, className }: PrivacyHealthRadialPro
             <span className="font-display text-2xl font-extrabold tracking-tight text-foreground">
               {pct}%
             </span>
-            <span className="text-[9px] font-mono uppercase tracking-widest text-muted-foreground font-semibold">
-              INDEX
+            <span className="text-[9px] uppercase tracking-wider text-muted-foreground font-semibold">
+              SAFE
             </span>
           </div>
         </div>
 
         {/* Text & Metrics Details */}
-        <div className="flex-1 min-w-0 space-y-2 text-center sm:text-left">
+        <div className="flex-1 min-w-0 space-y-2.5 text-center sm:text-left">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
             <span className={cn('inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border', tier.badge)}>
               <ShieldCheck className="w-3 h-3" />
               {tier.label}
             </span>
-            <span className="text-[11px] font-mono text-muted-foreground hidden sm:inline">
-              ZK-Attested
-            </span>
           </div>
 
           <div>
             <h3 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors flex items-center justify-center sm:justify-start gap-1">
-              Privacy & Consent Health Index
+              Privacy & Permissions
               <ChevronRight className="w-3.5 h-3.5 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
             </h3>
-            <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
+            <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">
               {score
-                ? `${score.totalFields - score.exposedFields} of ${score.totalFields} identity fields shielded from external organizations.`
-                : '11 sovereign identity attributes fully guarded against automated scraping.'}
+                ? `${score.totalFields - score.exposedFields} of ${score.totalFields} personal details are kept completely private.`
+                : 'Your personal details remain private until you approve a request.'}
             </p>
           </div>
 
@@ -122,21 +119,21 @@ export function PrivacyHealthRadial({ score, className }: PrivacyHealthRadialPro
           {score && (
             <div className="grid grid-cols-3 gap-2 pt-1">
               <div className="p-2 rounded-xl bg-muted/40 border border-border/60 text-center">
-                <span className="text-[10px] uppercase font-mono font-bold text-muted-foreground block">Shielded</span>
+                <span className="text-[10px] font-semibold text-muted-foreground block">Private</span>
                 <span className="font-display text-xs font-extrabold text-emerald-500">
-                  {score.totalFields - score.exposedFields} Fields
+                  {score.totalFields - score.exposedFields} Details
                 </span>
               </div>
               <div className="p-2 rounded-xl bg-muted/40 border border-border/60 text-center">
-                <span className="text-[10px] uppercase font-mono font-bold text-muted-foreground block">Active Grants</span>
+                <span className="text-[10px] font-semibold text-muted-foreground block">Shared</span>
                 <span className="font-display text-xs font-extrabold text-sky-500">
-                  {score.activeGrants} Orgs
+                  {score.activeGrants} {score.activeGrants === 1 ? 'Org' : 'Orgs'}
                 </span>
               </div>
               <div className="p-2 rounded-xl bg-muted/40 border border-border/60 text-center">
-                <span className="text-[10px] uppercase font-mono font-bold text-muted-foreground block">Expiring</span>
+                <span className="text-[10px] font-semibold text-muted-foreground block">Expiring</span>
                 <span className="font-display text-xs font-extrabold text-amber-500">
-                  {score.expiringIn7Days} Grants
+                  {score.expiringIn7Days} Soon
                 </span>
               </div>
             </div>

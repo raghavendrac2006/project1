@@ -52,7 +52,7 @@ class Document(Base):
     issuer = Column(String(255), nullable=False)
     document_number = Column(String(100), nullable=True)
     verification_status = Column(String(50), default="VERIFIED")
-    storage_key = Column(String(500), nullable=True)  # Abstract key for S3 / Blob storage
+    storage_key = Column(String(500), nullable=True)  # Abstract key for Blob storage
     file_url = Column(String(500), nullable=True)
     verified = Column(Boolean, default=True)
     metadata_json = Column(JSON, nullable=True)

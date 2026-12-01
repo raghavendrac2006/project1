@@ -27,7 +27,7 @@ export interface LocalizedCivicAssistantPreset {
 
 export const CIVIC_ASSISTANT_CONTENT: Record<SupportedLanguage, LocalizedCivicAssistantPreset> = {
   en: {
-    welcomeMessage: 'Namaste Rajesh. I am CiviqOne Intelligent Civic Assistant. How can I guide you with government services, document verification, filing grievances, or checking your pending applications today?',
+    welcomeMessage: 'Namaste! I am your CiviqOne AI Assistant. How can I help you with your CiviqID, data permissions, documents, or government services today?',
     suggestions: [
       { text: 'Aadhaar-PAN name mismatch error - how to resolve?', action: 'aadhaar_pan_mismatch' },
       { text: 'Property mutation legal heir objection dispute', action: 'mutation_objection' },
@@ -81,7 +81,7 @@ export const CIVIC_ASSISTANT_CONTENT: Record<SupportedLanguage, LocalizedCivicAs
     },
   },
   hi: {
-    welcomeMessage: 'नमस्ते राजेश जी। मैं सिविकवन (CiviqOne) बुद्धिमान नागरिक सहायक हूँ। आज मैं सरकारी सेवाओं, दस्तावेज़ सत्यापन, शिकायत दर्ज करने या लंबित आवेदनों की स्थिति में आपकी क्या सहायता कर सकता हूँ?',
+    welcomeMessage: 'नमस्ते! मैं आपका सिविकवन (CiviqOne) सहायक हूँ। आज मैं सरकारी सेवाओं, दस्तावेज़ सत्यापन, डेटा अनुमतियों या आपके आवेदनों की स्थिति में आपकी क्या सहायता कर सकता हूँ?',
     suggestions: [
       { text: 'आधार और पैन नाम में अंतर कैसे सुधारें?', action: 'aadhaar_pan_mismatch' },
       { text: 'संपत्ति म्यूटेशन में वारिस आपत्ति विवाद कैसे सुलझाएं?', action: 'mutation_objection' },
@@ -135,7 +135,7 @@ export const CIVIC_ASSISTANT_CONTENT: Record<SupportedLanguage, LocalizedCivicAs
     },
   },
   te: {
-    welcomeMessage: 'నమస్కారం రాజేష్ గారు. నేను మీ CiviqOne పౌర సేవా సహాయకుడిని. ప్రభుత్వ సేవలు, పత్రాల ధృవీకరణ, ఫిర్యాదుల నమోదు లేదా దరఖాస్తుల పురోగతి గురించి మీకు ఎలా సహాయపడగలను?',
+    welcomeMessage: 'నమస్కారం! నేను మీ CiviqOne సహాయకుడిని. ప్రభుత్వ సేవలు, పత్రాలు, అనుమతులు లేదా మీ దరఖాస్తుల స్థితి గురించి మీకు ఎలా సహాయపడగలను?',
     suggestions: [
       { text: 'డ్రైవింగ్ లైసెన్స్ పునరుద్ధరణ ఎలా చేయాలి?', action: 'dl_renewal' },
       { text: 'ఆస్తి మ్యుటేషన్ స్థితిని పరిశీలించండి', action: 'check_mutation' },
@@ -184,7 +184,7 @@ export const CIVIC_ASSISTANT_CONTENT: Record<SupportedLanguage, LocalizedCivicAs
     },
   },
   ta: {
-    welcomeMessage: 'வணக்கம் ராஜேஷ். நான் CiviqOne குடிமக்கள் டிஜிட்டல் உதவியாளர். அரசு சேவைகள், ஆவண சரிபார்ப்பு, மக்கள் குறைதீர்ப்பு அல்லது உங்கள் விண்ணப்ப விவரங்களை அறிய உங்களுக்கு எவ்வாறு உதவலாம்?',
+    welcomeMessage: 'வணக்கம்! நான் CiviqOne டிஜிட்டல் உதவியாளர். அரசு சேவைகள், ஆவணங்கள், அனுமதிகள் அல்லது உங்கள் விண்ணப்ப விவரங்களை அறிய எவ்வாறு உதவலாம்?',
     suggestions: [
       { text: 'ஓட்டுநர் உரிமத்தை எவ்வாறு புதுப்பிப்பது?', action: 'dl_renewal' },
       { text: 'எனது சொத்து பட்டா / மாற்ற நிலையை காண்க', action: 'check_mutation' },
@@ -233,7 +233,7 @@ export const CIVIC_ASSISTANT_CONTENT: Record<SupportedLanguage, LocalizedCivicAs
     },
   },
   kn: {
-    welcomeMessage: 'ನಮಸ್ಕಾರ ರಾಜೇಶ್ ಅವರೇ. ನಾನು CiviqOne ನಾಗರಿಕ ಡಿಜಿಟಲ್ ಸಹಾಯಕ. ಸರಕಾರಿ ಸೇವೆಗಳು, ದಾಖಲೆಗಳ ಪರಿಶೀಲನೆ, ದೂರು ಸಲ್ಲಿಕೆ ಅಥವಾ ಅರ್ಜಿಗಳ ಸ್ಥಿತಿ ಪರಿಶೀಲನೆಗೆ ನಾನು ಹೇಗೆ ನೆರವಾಗಲಿ?',
+    welcomeMessage: 'ನಮಸ್ಕಾರ! ನಾನು CiviqOne ನಾಗರಿಕ ಡಿಜಿಟಲ್ ಸಹಾಯಕ. ಸರಕಾರಿ ಸೇವೆಗಳು, ದಾಖಲೆಗಳು, ಅನುಮತಿಗಳು ಅಥವಾ ಅರ್ಜಿಗಳ ಸ್ಥಿತಿ ಪರಿಶೀಲನೆಗೆ ನಾನು ಹೇಗೆ ನೆರವಾಗಲಿ?',
     suggestions: [
       { text: 'ಡ್ರೈವಿಂಗ್ ಲೈಸೆನ್ಸ್ ನವೀಕರಣ ಹೇಗೆ?', action: 'dl_renewal' },
       { text: 'ಇ-ಖಾತಾ ಮ್ಯುಟೇಶನ್ ಅರ್ಜಿ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ', action: 'check_mutation' },
@@ -282,7 +282,7 @@ export const CIVIC_ASSISTANT_CONTENT: Record<SupportedLanguage, LocalizedCivicAs
     },
   },
   ml: {
-    welcomeMessage: 'നമസ്കാരം രാജേഷ്. ഞാൻ CiviqOne സിവിക് ഡിജിറ്റൽ അസിസ്റ്റന്റാണ്. സർക്കാർ സേവനങ്ങൾ, രേഖ പരിശോധന, പരാതി പരിഹാരം, അപേക്ഷാ നില പരിശോധന എന്നിവയിൽ ഞാൻ എങ്ങനെ സഹായിക്കണം?',
+    welcomeMessage: 'നമസ്കാരം! ഞാൻ CiviqOne ഡിജിറ്റൽ അസിസ്റ്റന്റാണ്. സർക്കാർ സേവനങ്ങൾ, രേഖകൾ, അനുമതികൾ, അപേക്ഷാ നില എന്നിവയിൽ ഞാൻ എങ്ങനെ സഹായിക്കണം?',
     suggestions: [
       { text: 'ഡ്രൈവിംഗ് ലൈസൻസ് എങ്ങനെ പുതുക്കാം?', action: 'dl_renewal' },
       { text: 'വസ്തു പോക്കുവരവ് അപേക്ഷ പരിശോധിക്കുക', action: 'check_mutation' },
@@ -331,7 +331,7 @@ export const CIVIC_ASSISTANT_CONTENT: Record<SupportedLanguage, LocalizedCivicAs
     },
   },
   bn: {
-    welcomeMessage: 'নমস্কার রাজেশ বাবু। আমি সিভিকওয়ান (CiviqOne) বুদ্ধিমান নাগরিক সহায়ক। আজ আপনাকে সরকারি পরিষেবা, নথি যাচাইকরণ, অভিযোগ দায়ের বা মুলতুবি আবেদনের স্থিতিতে কীভাবে সাহায্য করতে পারি?',
+    welcomeMessage: 'নমস্কার! আমি সিভিকওয়ান (CiviqOne) নাগরিক সহায়ক। আজ আপনাকে সরকারি পরিষেবা, নথি, অনুমতি বা আপনার আবেদনের স্থিতিতে কীভাবে সাহায্য করতে পারি?',
     suggestions: [
       { text: 'ড্রাইভিং লাইসেন্স কীভাবে রিনিউ করব?', action: 'dl_renewal' },
       { text: 'সম্পত্তি মিউটেশনের স্থিতি পরীক্ষা করুন', action: 'check_mutation' },
@@ -380,7 +380,7 @@ export const CIVIC_ASSISTANT_CONTENT: Record<SupportedLanguage, LocalizedCivicAs
     },
   },
   mr: {
-    welcomeMessage: 'नमस्कार राजेश जी. मी सिव्हिकवन (CiviqOne) बुद्धिमान नागरिक सहाय्यक आहे. शासकीय सेवा, दस्तऐवज पडताळणी, तक्रार निवारण किंवा अर्जांच्या स्थितीबद्दल मी आज कशी मदत करू?',
+    welcomeMessage: 'नमस्कार! मी सिव्हिकवन (CiviqOne) नागरिक सहाय्यक आहे. शासकीय सेवा, दस्तऐवज, परवानग्या किंवा अर्जांच्या स्थितीबद्दल मी आज कशी मदत करू?',
     suggestions: [
       { text: 'ड्रायव्हिंग लायसन्सचे नूतनीकरण कसे करावे?', action: 'dl_renewal' },
       { text: 'मालमत्ता फेरफार (Mutation) स्थिती तपासा', action: 'check_mutation' },
@@ -429,7 +429,7 @@ export const CIVIC_ASSISTANT_CONTENT: Record<SupportedLanguage, LocalizedCivicAs
     },
   },
   gu: {
-    welcomeMessage: 'નમસ્તે રાજેશભાઈ. હું CiviqOne ઇન્ટેલિજન્ટ સિટિઝન આસિસ્ટન્ટ છું. આજે સરકારી સેવાઓ, દસ્તાવેજ ચકાસણી, ફરિયાદ નિવારણ કે બાકી અરજીઓની સ્થિતિ જાણવામાં હું તમારી શું મદદ કરી શકું?',
+    welcomeMessage: 'નમસ્તે! હું CiviqOne સિટિઝન આસિસ્ટન્ટ છું. આજે સરકારી સેવાઓ, દસ્તાવેજ, પરવાનગીઓ કે અરજીઓની સ્થિતિ જાણવામાં હું તમારી શું મદદ કરી શકું?',
     suggestions: [
       { text: 'ડ્રાઇવિંગ લાઇસન્સ રિન્યૂ કેવી રીતે કરવું?', action: 'dl_renewal' },
       { text: 'મિલકત મ્યુટેશનની સ્થિતિ તપાસો', action: 'check_mutation' },

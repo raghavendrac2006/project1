@@ -25,7 +25,7 @@ export function GovernmentGuard({ children }: { children: React.ReactNode }) {
       setLoading(false)
     }
     checkAuth()
-  }, [])
+  }, [location.pathname])
 
   if (loading) {
     return (

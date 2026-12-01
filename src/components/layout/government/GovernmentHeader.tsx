@@ -8,6 +8,9 @@ import {
   LogOut,
   Landmark,
   ShieldCheck,
+  Lock,
+  CheckCircle2,
+  XCircle,
 } from 'lucide-react'
 import { useTheme } from '@/hooks'
 import { ROUTES } from '@/constants/routes'
@@ -67,57 +70,85 @@ export function GovernmentHeader({ onToggleMobileMenu, onOpenCommandPalette }: G
       </div>
 
       <div className="flex items-center gap-2">
-        {/* Department Switcher Dropdown */}
+        {/* Isolated Department Access Status (Directed by Super Admin) */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 transition-colors text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-              title="Switch Government Department Desk"
+              className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/15 text-blue-700 dark:text-blue-300 transition-colors text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+              title="Isolated Department Access Scope (Directed by Super Admin)"
             >
-              <Landmark className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span className="font-mono">{session?.department.code || 'GOV-DESK'}</span>
-              <span className="hidden xl:inline text-[11px] text-muted-foreground font-normal truncate max-w-[160px]">
-                · {session?.department.name}
+              <Lock className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+              <span className="font-mono">
+                {session?.jurisdictionContext?.code ? `${session.jurisdictionContext.code} · ` : ''}
+                {session?.department.code || 'GOV-DESK'}
               </span>
-              <span className="text-[10px] text-muted-foreground ml-0.5">▼</span>
+              <span className="hidden xl:inline text-[11px] text-muted-foreground font-normal truncate max-w-[180px]">
+                · {session?.jurisdictionContext?.name || session?.department.name}
+              </span>
+              <span
+                className={`hidden sm:inline-block w-1.5 h-1.5 rounded-full ${
+                  session?.department.accessStatus === 'restricted' ? 'bg-amber-500' : 'bg-emerald-500'
+                }`}
+              />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-80 max-h-96 overflow-y-auto">
-            <DropdownMenuLabel className="pb-1.5">
-              <span className="text-xs font-bold text-foreground block">Select Department Desk</span>
-              <span className="text-[10px] text-muted-foreground font-normal">
-                Isolated statutory jurisdiction & scheme catalog
-              </span>
+          <DropdownMenuContent align="end" className="w-80 p-2">
+            <DropdownMenuLabel className="pb-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-foreground">Isolated Department Desk</span>
+                <Badge
+                  variant="outline"
+                  className={
+                    session?.department.accessStatus === 'restricted'
+                      ? 'text-[9px] text-amber-600 dark:text-amber-400 border-amber-500/30 bg-amber-500/10'
+                      : 'text-[9px] text-emerald-600 dark:text-emerald-400 border-emerald-500/30 bg-emerald-500/10'
+                  }
+                >
+                  {session?.department.accessStatus === 'restricted' ? 'Restricted Mode' : 'Active Access'}
+                </Badge>
+              </div>
+              <p className="text-[11px] text-muted-foreground font-normal mt-0.5 truncate">
+                {session?.jurisdictionContext ? `${session.jurisdictionContext.name} · ` : ''}
+                {session?.department.name}
+              </p>
+              {session?.jurisdictionContext && (
+                <p className="text-[10px] text-blue-600 dark:text-blue-400 font-medium mt-0.5 truncate">
+                  {session.jurisdictionContext.portalName} ({session.jurisdictionContext.level})
+                </p>
+              )}
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            {civicStorage.getGovDepartments().map((dept) => {
-              const isCurrent = session?.department.id === dept.id
-              return (
-                <DropdownMenuItem
-                  key={dept.id}
-                  onClick={async () => {
-                    await governmentService.switchDepartment(dept.id)
-                    window.location.reload()
-                  }}
-                  className={`cursor-pointer p-2 rounded-lg flex flex-col items-start gap-0.5 ${
-                    isCurrent ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold' : ''
-                  }`}
-                >
-                  <div className="w-full flex items-center justify-between">
-                    <span className="text-xs font-bold text-foreground truncate">{dept.name}</span>
-                    <Badge variant="outline" className="font-mono text-[9px] px-1 py-0 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 shrink-0 ml-1">
-                      {dept.code}
-                    </Badge>
-                  </div>
-                  <span className="text-[10px] text-muted-foreground truncate w-full">
-                    {dept.officerDesignation || dept.ministry}
-                  </span>
-                  <span className="text-[9px] text-slate-400">
-                    SLA: {dept.avgSlaDays || 4}d · Compliance: {dept.complianceRate || 98}%
-                  </span>
-                </DropdownMenuItem>
-              )
-            })}
+            <div className="px-2 py-2 space-y-1.5 text-[11px]">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                Authorized Desk Capabilities
+              </p>
+              {[
+                { label: 'Gazette New Schemes', allowed: session?.department.permissions?.canGazetteServices !== false },
+                { label: 'Endorse Applications', allowed: session?.department.permissions?.canEndorseApplications !== false },
+                { label: 'Verify Citizen Biometrics', allowed: session?.department.permissions?.canVerifyBiometrics !== false },
+                { label: 'Export SLA Reports', allowed: session?.department.permissions?.canExportReports !== false },
+              ].map((perm) => (
+                <div key={perm.label} className="flex items-center justify-between">
+                  <span className="text-foreground/90">{perm.label}</span>
+                  {perm.allowed ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                  ) : (
+                    <XCircle className="w-3.5 h-3.5 text-rose-500" />
+                  )}
+                </div>
+              ))}
+              <p className="text-[10px] text-muted-foreground pt-1.5 border-t border-border/60">
+                Cross-department switching is disabled. Sign out to log into a different ministry.
+              </p>
+            </div>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={handleLogout}
+              className="cursor-pointer text-xs font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-2"
+            >
+              <Landmark className="w-3.5 h-3.5" />
+              Sign Out to Switch Department
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 

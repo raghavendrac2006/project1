@@ -76,9 +76,9 @@ export function SessionLockOverlay({ isLocked, onUnlock }: SessionLockOverlayPro
             {user?.name?.slice(0, 2).toUpperCase() || 'RK'}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-bold text-xs text-foreground truncate">{user?.name || 'Rajesh K. Sharma'}</p>
+            <p className="font-bold text-xs text-foreground truncate">{user?.name || 'Citizen'}</p>
             <p className="text-[10px] font-mono text-muted-foreground truncate">
-              {user?.nationalId ? `ID: •••• ${user.nationalId.slice(-4)}` : 'Aadhaar: •••• 4912'}
+              {user?.nationalId ? `CiviqID: ${user.nationalId}` : 'Private Account'}
             </p>
           </div>
           <Badge variant="verified" size="sm" className="text-[9px] px-1.5 py-0.5">

@@ -79,7 +79,7 @@ export function FamilyDashboardPage() {
         documentsCount: 0,
         activeApplicationsCount: 0,
         nationalIdMasked: '•••• •••• ' + Math.floor(1000 + Math.random() * 9000),
-        avatar: ` ? '1517841905240-472988babdf9' : '1534528741775-53994a69daeb'}?fit=crop&w=256&h=256&q=80`,
+        avatar: '',
       })
 
       setMembers(civicStorage.getFamilyMembers())
@@ -149,7 +149,19 @@ export function FamilyDashboardPage() {
       </div>
 
       {/* Members Grid */}
-      <div className="grid md:grid-cols-3 gap-5">
+      {members.length === 0 ? (
+        <div className="p-8 rounded-2xl border border-dashed border-border bg-card text-center space-y-3">
+          <p className="text-sm font-bold text-foreground">No family members linked yet</p>
+          <p className="text-xs text-muted-foreground max-w-md mx-auto">
+            Add your spouse, children, or parents so you can help manage their documents and service applications in one place.
+          </p>
+          <Button size="sm" onClick={() => setAddModalOpen(true)} className="rounded-xl">
+            <UserPlus className="w-4 h-4 mr-1.5" />
+            Add Family Member
+          </Button>
+        </div>
+      ) : (
+      <div className="grid md:grid-cols-3 gap-5 items-stretch">
         {members.map((member) => (
           <div
             key={member.id}
@@ -180,14 +192,20 @@ export function FamilyDashboardPage() {
 
               {/* Avatar & Name */}
               <div className="flex items-center gap-3.5">
-                <img
-                  src={member.avatar}
-                  alt={member.fullName}
-                  className="w-12 h-12 rounded-full object-cover border-2 border-border group-hover:border-primary transition-colors"
-                />
-                <div>
-                  <h3 className="text-base font-bold text-foreground group-hover:text-primary transition-colors">
-                    {member.fullName}
+                {member.avatar ? (
+                  <img
+                    src={member.avatar}
+                    alt={member.fullName || member.name || 'Member'}
+                    className="w-12 h-12 rounded-full object-cover border-2 border-border group-hover:border-primary transition-colors shrink-0"
+                  />
+                ) : (
+                  <div className="w-12 h-12 rounded-full bg-primary/10 text-primary border-2 border-primary/20 flex items-center justify-center font-bold text-sm shrink-0">
+                    {(member.fullName || member.name || 'FM').split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-foreground group-hover:text-primary transition-colors truncate">
+                    {member.fullName || member.name}
                   </h3>
                   <p className="text-xs text-muted-foreground font-mono">
                     DOB: {member.dateOfBirth} • {member.nationalIdMasked}
@@ -204,9 +222,9 @@ export function FamilyDashboardPage() {
                   {member.delegatedPermissions.slice(0, 3).map((perm) => (
                     <span
                       key={perm}
-                      className="px-2 py-0.5 rounded-md bg-muted text-[10px] text-foreground font-medium"
+                      className="px-2 py-0.5 rounded-md bg-muted text-[10px] text-foreground font-medium capitalize"
                     >
-                      {perm.replace('_', ' ')}
+                      {perm.replace(/_/g, ' ').toLowerCase()}
                     </span>
                   ))}
                   {member.delegatedPermissions.length > 3 && (
@@ -232,6 +250,7 @@ export function FamilyDashboardPage() {
           </div>
         ))}
       </div>
+      )}
 
       {/* Add Family Member Modal */}
       <Dialog open={addModalOpen} onOpenChange={setAddModalOpen}>

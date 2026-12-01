@@ -62,7 +62,11 @@ export function GovernmentReportsPage() {
           </p>
         </div>
 
-        <Button variant="outline" className="text-xs">
+        <Button
+          variant="outline"
+          className="text-xs"
+          onClick={() => window.print()}
+        >
           <Download className="w-3.5 h-3.5 mr-1.5" />
           Export Gazette Monthly Audit (PDF)
         </Button>

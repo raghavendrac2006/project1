@@ -231,6 +231,15 @@ export function CitizenFloatingChatbot() {
           }
         }, 1200)
       } else {
+        const userMsg: AssistantMessage = {
+          id: `msg-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          sender: 'user',
+          content: text,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          language,
+        }
+        setMessages((prev) => [...prev, userMsg])
+
         const assistantResponse = await assistantService.sendMessage(text, language)
         setMessages((prev) => [...prev, assistantResponse])
         setIsTyping(false)
@@ -482,30 +491,6 @@ export function CitizenFloatingChatbot() {
               </div>
             </div>
 
-            {/* Quick Topic Chips */}
-            <div className="px-3 py-2 border-b border-border/60 bg-muted/20 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
-              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider shrink-0 flex items-center gap-1 pr-1 select-none">
-                <Sparkles className="w-2.5 h-2.5 text-primary" /> Topics:
-              </span>
-              {CIVIC_CATEGORIES.map((cat) => {
-                const IconComponent = cat.icon
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => handleSendMessage(cat.query)}
-                    className="whitespace-nowrap px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-border/80 bg-card hover:bg-primary/10 hover:border-primary/40 hover:text-primary text-foreground transition-all duration-150 cursor-pointer shrink-0 inline-flex items-center gap-1.5 shadow-xs group"
-                  >
-                    <span className="font-emoji text-xs leading-none select-none shrink-0" aria-hidden="true">
-                      {cat.emoji}
-                    </span>
-                    <IconComponent className="w-3 h-3 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
-                    <span>{cat.label}</span>
-                  </button>
-                )
-              })}
-            </div>
-
             {/* Live Officer Active Status Banner */}
             {isLiveOfficerMode && (
               <div className="bg-amber-500/15 border-b border-amber-500/30 px-3.5 py-2 flex items-center justify-between text-xs text-amber-700 dark:text-amber-400 shrink-0">
@@ -556,7 +541,7 @@ export function CitizenFloatingChatbot() {
                     <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" />
                     <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce [animation-delay:0.2s]" />
                     <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce [animation-delay:0.4s]" />
-                    <span className="text-[11px] font-mono ml-1">Analyzing statutory records...</span>
+                    <span className="text-[11px] font-medium ml-1">Checking your records & guides...</span>
                   </div>
                 </div>
               )}
@@ -564,16 +549,46 @@ export function CitizenFloatingChatbot() {
               <div ref={messagesEndRef} />
             </div>
 
-            {/* Quick Suggestions Bar */}
-            <div className="px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar border-t border-border/60 bg-muted/20 shrink-0">
-              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider shrink-0 flex items-center gap-1">
-                <Sparkles className="w-2.5 h-2.5 text-primary" /> Suggestions:
+            {/* Single Sleek Quick-Ask Bar */}
+            <div className="px-3 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar border-t border-border/60 bg-muted/20 shrink-0">
+              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider shrink-0 flex items-center gap-1 pr-0.5">
+                <Sparkles className="w-2.5 h-2.5 text-primary" /> Try:
               </span>
-              {currentPreset.suggestions.slice(0, 4).map((sug, idx) => (
+              {[
+                { label: 'Pending Permissions', query: 'Show pending permissions' },
+                { label: 'Track Applications', query: 'Track my applications' },
+                { label: 'My Documents', query: 'What documents do I have?' },
+                { label: 'Show CiviqID', query: 'Show my CiviqID' },
+              ].map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => handleSendMessage(item.query)}
+                  className="whitespace-nowrap px-2.5 py-1 rounded-lg border border-border/80 bg-card hover:bg-primary/10 hover:border-primary/40 hover:text-primary text-[11px] text-foreground font-medium transition-colors cursor-pointer shrink-0"
+                >
+                  {item.label}
+                </button>
+              ))}
+              {CIVIC_CATEGORIES.slice(0, 2).map((cat) => {
+                const IconComponent = cat.icon
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => handleSendMessage(cat.query)}
+                    className="whitespace-nowrap px-2.5 py-1 rounded-lg border border-border/80 bg-card hover:bg-primary/10 hover:border-primary/40 hover:text-primary text-[11px] text-foreground font-medium transition-colors cursor-pointer shrink-0 inline-flex items-center gap-1"
+                  >
+                    <IconComponent className="w-3 h-3 text-muted-foreground shrink-0" />
+                    <span>{cat.label}</span>
+                  </button>
+                )
+              })}
+              {currentPreset.suggestions.slice(0, 2).map((sug, idx) => (
                 <button
                   key={idx}
+                  type="button"
                   onClick={() => handleSendMessage(sug.text)}
-                  className="whitespace-nowrap px-2.5 py-1 rounded-lg border border-border/80 bg-card hover:bg-muted text-[11px] text-foreground font-medium transition-colors cursor-pointer"
+                  className="whitespace-nowrap px-2.5 py-1 rounded-lg border border-border/80 bg-card hover:bg-muted text-[11px] text-foreground font-medium transition-colors cursor-pointer shrink-0"
                 >
                   {sug.text}
                 </button>

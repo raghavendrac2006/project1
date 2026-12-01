@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { governmentService } from '@/services/government.service'
+import { useToast } from '@/hooks'
 import type { CivicService, GovSessionData } from '@/types'
 import {
   Landmark,
@@ -36,6 +37,7 @@ import {
 } from '@/components/ui/Dialog'
 
 export function GovernmentServicesPage() {
+  const toast = useToast()
   const [session, setSession] = useState<GovSessionData | null>(null)
   const [services, setServices] = useState<CivicService[]>([])
   const [searchTerm, setSearchTerm] = useState('')
@@ -105,8 +107,8 @@ export function GovernmentServicesPage() {
       departmentId: session.department.id,
       departmentCode: session.department.code,
       ministry: session.department.ministry,
-      jurisdictionLevel: session.department.jurisdiction,
-      stateOrUt: session.department.jurisdiction === 'State' ? 'Karnataka' : 'All India',
+      jurisdictionLevel: session.jurisdictionContext?.level === 'Union Territory' ? 'State' : (session.jurisdictionContext?.level || session.department.jurisdiction),
+      stateOrUt: session.jurisdictionContext?.name || (session.department.jurisdiction === 'State' ? 'Karnataka' : 'All India'),
       category: newCategory,
       statutoryAct: newAct.trim() || session.department.statutoryAct || 'Right to Public Services Act',
       processingTime: `${newSla} Business Days`,
@@ -122,21 +124,25 @@ export function GovernmentServicesPage() {
       verificationBadge: `${session.department.code} Gazette Validated`,
     }
 
-    await governmentService.gazetteService(gazettedService)
-    const refreshed = await governmentService.getServices()
-    setServices(refreshed)
-    setGazetteSuccessMsg(`Scheme "${gazettedService.title}" (${gazettedService.serviceCode}) gazetted under ${session.department.name}.`)
-    setTimeout(() => {
-      setGazetteSuccessMsg('')
-      setIsGazetteModalOpen(false)
-      setNewTitle('')
-      setNewCode('')
-      setNewDesc('')
-      setNewAct('')
-      setNewEligibility('')
-      setNewDocs('')
-      setNewUrl('')
-    }, 1500)
+    try {
+      await governmentService.gazetteService(gazettedService)
+      const refreshed = await governmentService.getServices()
+      setServices(refreshed)
+      setGazetteSuccessMsg(`Scheme "${gazettedService.title}" (${gazettedService.serviceCode}) gazetted under ${session.department.name}.`)
+      setTimeout(() => {
+        setGazetteSuccessMsg('')
+        setIsGazetteModalOpen(false)
+        setNewTitle('')
+        setNewCode('')
+        setNewDesc('')
+        setNewAct('')
+        setNewEligibility('')
+        setNewDocs('')
+        setNewUrl('')
+      }, 1500)
+    } catch (err) {
+      toast.error('Action Restricted', (err as Error).message || 'Scheme gazetting is restricted by Super Admin.')
+    }
   }
 
   return (

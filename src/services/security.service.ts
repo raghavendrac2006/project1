@@ -14,10 +14,11 @@ export const securityService = {
     const target = devices.find((d) => d.id === id)
     civicStorage.removeTrustedDevice(id)
 
+    const activeUser = civicStorage.getUser()
     civicStorage.addAuditEvent({
       workspace: 'citizen',
-      actor: 'Rajesh K. Sharma',
-      actorId: 'usr_civiqone_99182',
+      actor: activeUser?.name || 'Citizen',
+      actorId: activeUser?.nationalId || activeUser?.id || 'citizen',
       role: 'CITIZEN',
       action: 'REMOVED_TRUSTED_DEVICE',
       resource: target ? target.deviceName : `Device #${id}`,
@@ -37,10 +38,11 @@ export const securityService = {
     await new Promise((resolve) => setTimeout(resolve, 200))
     civicStorage.revokeUserSession(id)
 
+    const activeUser = civicStorage.getUser()
     civicStorage.addAuditEvent({
       workspace: 'citizen',
-      actor: 'Rajesh K. Sharma',
-      actorId: 'usr_civiqone_99182',
+      actor: activeUser?.name || 'Citizen',
+      actorId: activeUser?.nationalId || activeUser?.id || 'citizen',
       role: 'CITIZEN',
       action: 'REVOKED_ACTIVE_SESSION',
       resource: `Session #${id}`,
@@ -64,10 +66,11 @@ export const securityService = {
     })
     localStorage.setItem('civiqone_user_sessions_v1', JSON.stringify(updated))
 
+    const activeUser = civicStorage.getUser()
     civicStorage.addAuditEvent({
       workspace: 'citizen',
-      actor: 'Rajesh K. Sharma',
-      actorId: 'usr_civiqone_99182',
+      actor: activeUser?.name || 'Citizen',
+      actorId: activeUser?.nationalId || activeUser?.id || 'citizen',
       role: 'CITIZEN',
       action: 'REVOKED_ALL_REMOTE_SESSIONS',
       resource: `${revokedCount} Remote Sessions Terminated`,

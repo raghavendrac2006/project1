@@ -97,10 +97,13 @@ export function GovernmentApplicationsPage() {
             className="h-9 px-3 rounded-lg border border-border bg-card text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500"
           >
             <option value="all">All Application Statuses</option>
-            <option value="in-progress">In-Progress / Under Review</option>
+            <option value="under_review">Under Review</option>
+            <option value="action_required">Action Required / Query</option>
+            <option value="in-progress">In-Progress</option>
             <option value="submitted">Submitted</option>
-            <option value="approved">Approved & Endorsed</option>
-            <option value="rejected">Rejected / Query Raised</option>
+            <option value="approved">Approved &amp; Endorsed</option>
+            <option value="completed">Completed</option>
+            <option value="rejected">Rejected</option>
           </select>
         </div>
       </div>
@@ -120,7 +123,13 @@ export function GovernmentApplicationsPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredApps.map((app) => (
+            {filteredApps.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={7} className="py-10 text-center text-xs text-muted-foreground">
+                  No applications match this department filter yet.
+                </TableCell>
+              </TableRow>
+            ) : filteredApps.map((app) => (
               <TableRow key={app.id}>
                 <TableCell className="font-mono font-medium text-foreground text-sm">
                   {app.applicationNumber}

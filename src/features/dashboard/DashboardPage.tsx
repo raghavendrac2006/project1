@@ -1,58 +1,74 @@
-import { useMemo, useState, useEffect } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   ShieldCheck,
   FileText,
-  Briefcase,
+  Layers,
+  Users,
+  Lock,
   ArrowRight,
-  AlertTriangle,
-  Clock,
   Bot,
   QrCode,
-  Lock,
-  ChevronRight,
-  Users,
-  Award,
-  Zap,
+  Briefcase,
+  AlertCircle,
   CheckCircle2,
-  TrendingUp,
-  ShieldOff,
+  CreditCard,
+  Sparkles,
+  Check,
+  X,
+  Send,
+  Clock,
 } from 'lucide-react'
-import { useAuth } from '@/hooks'
+import { useAuth, useToast } from '@/hooks'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/Dialog'
-import { StatusIndicator } from '@/components/ui/StatusIndicator'
 import { civicStorage } from '@/services/storage'
+import { consentService } from '@/services/consent.service'
 import { ROUTES } from '@/constants/routes'
-import { citizenIntelligenceService } from '@/services/citizen-intelligence.service'
-import { PrivacyHealthRadial } from '@/components/dashboard/PrivacyHealthRadial'
-import { CitizenIntelligenceRail } from '@/features/dashboard/CitizenIntelligenceRail'
-import { CiviqOneCard } from '@/components/civiqone-card'
-import type { PrivacyHealthScore } from '@/types'
+import { CiviqOneCard, type CiviqOneCardData } from '@/components/civiqone-card'
+import type { ConsentRequest } from '@/types'
+
+const QUICK_AI_QUESTIONS = [
+  'Who can see my data?',
+  'Track my applications',
+  'What documents do I have?',
+]
+
+const FIELD_LABELS: Record<string, string> = {
+  full_name: 'Full Name',
+  date_of_birth: 'Date of Birth',
+  phone_number: 'Phone Number',
+  email: 'Email Address',
+  address: 'Home Address',
+  national_id: 'Digital ID',
+  driving_license: 'Driving License',
+  tax_records: 'Tax Records',
+  income_bracket: 'Income Details',
+  employment_status: 'Employment Info',
+  health_records: 'Health Records',
+}
 
 export function DashboardPage() {
   const { user } = useAuth()
+  const toast = useToast()
   const navigate = useNavigate()
 
-  const identity = useMemo(() => civicStorage.getIdentity(), [])
-  const documents = useMemo(() => civicStorage.getDocuments(), [])
-  const applications = useMemo(() => civicStorage.getApplications(), [])
-  const services = useMemo(() => civicStorage.getServices(), [])
-  const credentials = useMemo(() => civicStorage.getCredentials(), [])
-  const familyMembers = useMemo(() => civicStorage.getFamilyMembers(), [])
-  const actions = useMemo(() => civicStorage.getActions(), [])
-
-  // Intelligence data
-  const [privacyScore, setPrivacyScore] = useState<PrivacyHealthScore | null>(null)
   const [digitalIdModalOpen, setDigitalIdModalOpen] = useState(false)
+  const [quickAiInput, setQuickAiInput] = useState('')
+  const [busyConsentId, setBusyConsentId] = useState<string | null>(null)
+  const [refreshTick, setRefreshTick] = useState(0)
 
-  useEffect(() => {
-    citizenIntelligenceService.getPrivacyHealthScore().then(setPrivacyScore)
-  }, [])
+  const identity = useMemo(() => civicStorage.getIdentity(), [refreshTick])
+  const documents = useMemo(() => civicStorage.getDocuments(), [refreshTick])
+  const applications = useMemo(() => civicStorage.getApplications(), [refreshTick])
+  const familyMembers = useMemo(() => civicStorage.getFamilyMembers(), [refreshTick])
+  const consentRequests = useMemo(() => civicStorage.getConsentRequests(), [refreshTick])
+  const accessGrants = useMemo(() => civicStorage.getAccessGrants(), [refreshTick])
+  const services = useMemo(() => civicStorage.getServices(), [refreshTick])
+  const payments = useMemo(() => civicStorage.getPayments(), [refreshTick])
 
-  // Time-aware greeting
   const greeting = useMemo(() => {
     const hour = new Date().getHours()
     if (hour < 12) return 'Good morning'
@@ -60,663 +76,646 @@ export function DashboardPage() {
     return 'Good evening'
   }, [])
 
-  // Action Center metrics
-  const pendingActions = useMemo(() => actions.filter((a) => !a.isCompleted), [actions])
-  const criticalAction = useMemo(
-    () => pendingActions.find((a) => a.urgency === 'critical') || pendingActions[0],
-    [pendingActions]
+  const pendingConsents = useMemo(
+    () => consentRequests.filter((r) => r.status === 'pending'),
+    [consentRequests]
   )
 
-  // Attention items
-  const actionRequiredApp = applications.find((a) => a.status === 'action_required')
-  const expiringDoc = documents.find((d) => d.verificationStatus === 'expiring_soon')
+  const activeGrants = useMemo(
+    () => accessGrants.filter((g) => g.status === 'active' || g.status === 'expiring_soon'),
+    [accessGrants]
+  )
 
-  const expiringOrOverdueDocs = useMemo(() => {
-    const now = Date.now()
-    return documents
-      .filter((d) => d.verificationStatus === 'expiring_soon' || (d.expiryDate && new Date(d.expiryDate).getTime() < now))
-      .map((doc) => {
-        const daysLeft = doc.expiryDate
-          ? Math.ceil((new Date(doc.expiryDate).getTime() - now) / (1000 * 60 * 60 * 24))
-          : 0
-        return { doc, daysLeft }
-      })
-  }, [documents])
+  const actionRequiredApps = useMemo(
+    () => applications.filter((a) => a.status === 'action_required'),
+    [applications]
+  )
+
+  const expiringDocs = useMemo(
+    () => documents.filter((d) => d.verificationStatus === 'expiring_soon' || d.verificationStatus === 'expired'),
+    [documents]
+  )
+
+  const pendingPayments = useMemo(
+    () => payments.filter((p) => p.status === 'pending' || p.status === 'overdue'),
+    [payments]
+  )
+
+  const activeAppsCount = useMemo(
+    () => applications.filter((a) => a.status !== 'completed' && a.status !== 'approved' && a.status !== 'rejected').length,
+    [applications]
+  )
+
+  const displayName = user?.name || identity?.fullName || 'Citizen'
+  const civiqId = identity?.nationalId || user?.nationalId || 'CIV-NEW'
+  const maskedCiviqId = identity?.maskedNationalId || civiqId
+
+  const popularServices = useMemo(() => {
+    const highlighted = services.filter((s) => s.recommended || s.popular)
+    return (highlighted.length >= 3 ? highlighted : services).slice(0, 3)
+  }, [services])
+
+  const cardData = useMemo<CiviqOneCardData>(
+    () => ({
+      displayName,
+      maskedCitizenId: maskedCiviqId,
+      rawCitizenId: civiqId,
+      verificationStatus:
+        identity?.status === 'verified' ||
+        user?.verificationLevel?.toLowerCase().includes('verified') ||
+        user?.verificationLevel?.includes('Level')
+          ? 'verified'
+          : 'pending',
+      verificationReference: civiqId,
+      lastVerifiedAt: identity?.issueDate || 'Verified Account',
+      credentialCount: documents.length,
+      activeShares: activeGrants.length,
+      phoneVerified: Boolean(user?.phone),
+      emailVerified: Boolean(user?.email),
+      mfaEnabled: true,
+    }),
+    [displayName, maskedCiviqId, civiqId, user, identity, documents.length, activeGrants.length]
+  )
+
+  const handleApproveConsent = async (req: ConsentRequest) => {
+    setBusyConsentId(req.id)
+    try {
+      await consentService.approveRequest(req.id, req.requestedFields, req.requestedDocuments || [])
+      setRefreshTick((t) => t + 1)
+      toast.success('Permission Approved', `${req.organizationName} can now access the approved details.`)
+    } catch {
+      toast.error('Could not approve request', 'Please try again.')
+    } finally {
+      setBusyConsentId(null)
+    }
+  }
+
+  const handleDenyConsent = async (req: ConsentRequest) => {
+    setBusyConsentId(req.id)
+    try {
+      await consentService.denyRequest(req.id)
+      setRefreshTick((t) => t + 1)
+      toast.info('Permission Denied', `${req.organizationName} was denied access to your details.`)
+    } catch {
+      toast.error('Could not deny request', 'Please try again.')
+    } finally {
+      setBusyConsentId(null)
+    }
+  }
+
+  const handleQuickAiSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const q = quickAiInput.trim()
+    if (!q) {
+      navigate(ROUTES.APP.ASSISTANT)
+      return
+    }
+    navigate(`${ROUTES.APP.ASSISTANT}?q=${encodeURIComponent(q)}`)
+  }
+
+  const formatAppStatus = (status: string) => {
+    switch (status) {
+      case 'action_required':
+        return { label: 'Action Needed', variant: 'attention' as const }
+      case 'approved':
+      case 'completed':
+        return { label: 'Completed', variant: 'verified' as const }
+      case 'rejected':
+        return { label: 'Rejected', variant: 'destructive' as const }
+      default:
+        return { label: 'In Progress', variant: 'pending' as const }
+    }
+  }
+
+  const hasUrgentItems =
+    pendingConsents.length > 0 || actionRequiredApps.length > 0 || expiringDocs.length > 0
 
   return (
-    <div className="space-y-6 pb-12 animate-in fade-in duration-200">
-      {/* 1. Command Center Hero: Glassmorphic Welcome Grid + Privacy Radial Gauge */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <div className="lg:col-span-7 relative overflow-hidden rounded-2xl border border-border/80 bg-card/70 backdrop-blur-xl p-6 sm:p-8 shadow-card flex flex-col justify-between">
-          {/* Subtle ambient background glow */}
-          <div className="absolute -top-24 -right-24 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-
-          <div className="relative z-10">
-            <div className="flex flex-wrap items-center gap-2 mb-2.5">
-              <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                National Citizen Workspace
-              </span>
-              <span className="text-muted-foreground/60">•</span>
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+    <div className="max-w-6xl mx-auto space-y-6 pb-10">
+      {/* 1. Simple, Friendly Welcome Banner */}
+      <Card className="border-border/80 bg-gradient-to-r from-card via-card to-primary/[0.04]">
+        <CardContent className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="verified" size="sm">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                {user?.verificationLevel || 'Level 3 Sovereign'}
-              </div>
+                <span>{user?.verificationLevel || 'Verified Account'}</span>
+              </Badge>
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-muted text-xs font-mono font-semibold text-foreground border border-border/60">
+                CiviqID: {civiqId}
+              </span>
             </div>
 
-            <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-              {greeting}, {user?.name || 'Citizen'}
+            <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground tracking-tight">
+              {greeting}, {displayName}
             </h1>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-2 max-w-xl leading-relaxed">
-              Your civic identity is synchronized. All statutory vaults, active service applications, family delegations, and verified credentials are encrypted under sovereign citizen privacy protocols.
+            <p className="text-sm text-muted-foreground max-w-2xl">
+              Your personal home for government services, documents, applications, and privacy permissions. Your data is never shared without your approval.
             </p>
           </div>
 
-          {/* Quick Action Button Strip */}
-          <div className="relative z-10 mt-6 pt-5 border-t border-border/50 flex flex-wrap items-center gap-3">
-            <Button
-              variant="primary"
-              size="md"
-              className="gap-2 shadow-sm font-semibold rounded-xl"
-              onClick={() => setDigitalIdModalOpen(true)}
-            >
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <Button onClick={() => setDigitalIdModalOpen(true)} className="gap-2 rounded-xl">
               <QrCode className="w-4 h-4" />
-              View Digital ID
+              <span>Show My ID Card</span>
             </Button>
             <Button
               variant="outline"
-              size="md"
-              className="gap-2 font-semibold rounded-xl"
-              onClick={() => navigate(ROUTES.APP.DOCUMENTS)}
+              onClick={() => navigate(ROUTES.APP.ASSISTANT)}
+              className="gap-2 rounded-xl"
             >
-              <FileText className="w-4 h-4 text-primary" />
-              Access Vault
-            </Button>
-            <Button
-              variant="ghost"
-              size="md"
-              className="gap-1.5 text-xs text-muted-foreground hover:text-foreground font-semibold rounded-xl sm:ml-auto"
-              onClick={() => navigate(ROUTES.APP.SECURITY)}
-            >
-              <Lock className="w-3.5 h-3.5" />
-              Security Audit
+              <Bot className="w-4 h-4 text-primary" />
+              <span>Ask AI Help</span>
             </Button>
           </div>
-        </div>
+        </CardContent>
+      </Card>
 
-        {/* Dynamic Privacy & Security Health Radial Gauge */}
-        <div className="lg:col-span-5 flex">
-          <PrivacyHealthRadial score={privacyScore} className="w-full h-full flex flex-col justify-center" />
-        </div>
-      </div>
-
-      {/* Main Operational Canvas & Telemetry Rail */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left 8 Cols: Citizen Operations Canvas */}
-        <div className="lg:col-span-8 space-y-6">
-
-      {/* 2. Citizen Action Center Strip (Interactive & Proactive) */}
-      {pendingActions.length > 0 && (
-        <div className="p-4 sm:p-5 rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/10 via-primary/5 to-card shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="p-2.5 rounded-xl bg-primary text-primary-foreground shadow-sm shrink-0 mt-0.5">
-              <Zap className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                  Citizen Action Center
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-primary/20 text-primary">
-                  {pendingActions.length} Pending
-                </span>
-              </div>
-              <p className="text-sm font-bold text-foreground mt-0.5">
-                {criticalAction.title}
-              </p>
-              <p className="text-xs text-muted-foreground mt-0.5 max-w-xl">
-                {criticalAction.description}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5 shrink-0">
-            <Button
-              onClick={() => navigate(criticalAction.targetRoute)}
-              size="sm"
-              className="text-xs font-bold rounded-xl shadow-sm"
-            >
-              {criticalAction.actionLabel}
-              <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
-            </Button>
-            <Button
+      {/* 2. Waiting for Your Decision (1-Click Permission Approvals + Alerts) */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-display font-bold text-foreground">
+            {hasUrgentItems ? 'Waiting for Your Decision' : 'Your Daily Status'}
+          </h2>
+          {hasUrgentItems && (
+            <button
+              type="button"
               onClick={() => navigate(ROUTES.APP.ACTIONS)}
-              variant="outline"
-              size="sm"
-              className="text-xs font-bold rounded-xl"
+              className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 cursor-pointer"
             >
-              All Actions ({pendingActions.length})
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* 3. Attention Required Alerts Area (If specific application or expiring document) */}
-      {(actionRequiredApp || expiringDoc) && (
-        <div className="grid sm:grid-cols-2 gap-4">
-          {actionRequiredApp && (
-            <div className="flex items-start gap-3.5 p-4 rounded-xl border border-amber-500/30 bg-amber-500/5 text-card-foreground shadow-subtle animate-in fade-in duration-200">
-              <div className="p-2 rounded-lg bg-amber-500/20 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5">
-                <AlertTriangle className="w-5 h-5" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                    Application Query
-                  </span>
-                  <span className="text-[11px] text-muted-foreground font-mono">
-                    {actionRequiredApp.applicationNumber}
-                  </span>
-                </div>
-                <p className="text-xs text-foreground font-semibold mt-0.5">
-                  {actionRequiredApp.serviceName}
-                </p>
-                <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
-                  {actionRequiredApp.actionRequiredMessage}
-                </p>
-                <button
-                  onClick={() => navigate(`/app/applications/${actionRequiredApp.id}`)}
-                  className="mt-2 text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-1"
-                >
-                  Resolve query now <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {expiringDoc && (
-            <div className="flex items-start gap-3.5 p-4 rounded-xl border border-purple-500/30 bg-purple-500/5 text-card-foreground shadow-subtle animate-in fade-in duration-200">
-              <div className="p-2 rounded-lg bg-purple-500/20 text-purple-600 dark:text-purple-400 shrink-0 mt-0.5">
-                <Clock className="w-5 h-5" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">
-                    Expiring Document
-                  </span>
-                  <span className="text-[11px] text-muted-foreground">Expires 28 Oct 2026</span>
-                </div>
-                <p className="text-xs text-foreground font-semibold mt-0.5">{expiringDoc.title}</p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Grace period renewal avoids administrative surcharge penalties.
-                </p>
-                <button
-                  onClick={() => navigate(ROUTES.APP.DOCUMENTS_EXPIRING)}
-                  className="mt-2 text-xs font-bold text-purple-600 dark:text-purple-400 hover:underline flex items-center gap-1"
-                >
-                  View in Expiring Documents <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
+              <span>See all tasks</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           )}
         </div>
-      )}
 
-      {/* 4. KPI Summary Metric Cards (4 Pillars of Sovereign Citizen OS) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1: Identity & Credentials */}
-        <Card
-          onClick={() => navigate(ROUTES.APP.IDENTITY)}
-          className="cursor-pointer hover:border-primary/50 transition-all hover:shadow-card group"
-        >
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-muted-foreground">Civic Identity</span>
-              <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-500 group-hover:scale-110 transition-transform">
-                <ShieldCheck className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="mt-3">
-              <span className="text-2xl font-extrabold font-display text-foreground">Verified</span>
-              <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-                <span>{identity.maskedNationalId}</span>
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Card 2: Verifiable Credentials */}
-        <Card
-          onClick={() => navigate(ROUTES.APP.IDENTITY)}
-          className="cursor-pointer hover:border-primary/50 transition-all hover:shadow-card group"
-        >
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-muted-foreground">Credential Wallet</span>
-              <div className="p-2 rounded-lg bg-blue-500/10 text-primary group-hover:scale-110 transition-transform">
-                <Award className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="mt-3">
-              <span className="text-2xl font-extrabold font-display text-foreground">
-                {credentials.length}
-              </span>
-              <p className="text-xs text-muted-foreground mt-1">Verifiable digital proofs</p>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Card 3: Document Vault */}
-        <Card
-          onClick={() => navigate(ROUTES.APP.DOCUMENTS)}
-          className="cursor-pointer hover:border-primary/50 transition-all hover:shadow-card group"
-        >
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-muted-foreground">Document Vault</span>
-              <div className="p-2 rounded-lg bg-purple-500/10 text-purple-500 group-hover:scale-110 transition-transform">
-                <FileText className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="mt-3">
-              <span className="text-2xl font-extrabold font-display text-foreground">
-                {documents.length}
-              </span>
-              <p className="text-xs text-muted-foreground mt-1">Encrypted records stored</p>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Card 4: Family & Dependents */}
-        <Card
-          onClick={() => navigate(ROUTES.APP.FAMILY)}
-          className="cursor-pointer hover:border-primary/50 transition-all hover:shadow-card group"
-        >
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-muted-foreground">Family & Dependents</span>
-              <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-500 group-hover:scale-110 transition-transform">
-                <Users className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="mt-3">
-              <span className="text-2xl font-extrabold font-display text-foreground">
-                {familyMembers.length}
-              </span>
-              <p className="text-xs text-muted-foreground mt-1">Active legal delegations</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* 4b. Intelligence Layer Row */}
-      <div className="grid lg:grid-cols-3 gap-4">
-        {/* Privacy Health Score */}
-        {privacyScore && (
-          <Card
-            className="border-border cursor-pointer hover:border-emerald-500/40 transition-all"
-            onClick={() => navigate(ROUTES.APP.PRIVACY)}
-          >
-            <CardContent className="p-5">
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Privacy Health</span>
-                <ShieldOff className="w-4 h-4 text-emerald-500" />
-              </div>
-              {/* Score ring */}
-              <div className="flex items-center gap-4">
-                <div
-                  className="relative flex items-center justify-center h-14 w-14 rounded-full border-4 border-emerald-500/30 bg-card shrink-0"
-                  role="meter"
-                  aria-valuenow={privacyScore.overallPct}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                >
-                  <span className={`text-base font-black font-mono ${
-                    privacyScore.overallPct >= 70 ? 'text-emerald-600' : privacyScore.overallPct >= 40 ? 'text-amber-600' : 'text-rose-600'
-                  }`}>
-                    {privacyScore.overallPct}%
-                  </span>
+        {!hasUrgentItems ? (
+          <Card className="border-emerald-500/25 bg-emerald-500/[0.04]">
+            <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-5 h-5" />
                 </div>
-                <div className="flex-1 space-y-1.5">
-                  <div className="flex justify-between text-[10px]">
-                    <span className="text-muted-foreground">Fields exposed</span>
-                    <span className="font-bold text-foreground">{privacyScore.exposedFields}/{privacyScore.totalFields}</span>
-                  </div>
-                  <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-                    <div
-                      className="h-full bg-amber-500 rounded-full"
-                      style={{ width: `${(privacyScore.exposedFields / privacyScore.totalFields) * 100}%` }}
-                    />
-                  </div>
-                  <div className="flex justify-between text-[10px]">
-                    <span className="text-muted-foreground">Active grants</span>
-                    <span className="font-bold text-foreground">{privacyScore.activeGrants}</span>
-                  </div>
-                  {privacyScore.expiringIn7Days > 0 && (
-                    <Badge variant="outline" className="text-[9px] bg-amber-500/10 text-amber-600 border-amber-500/30 font-bold">
-                      ⚠ {privacyScore.expiringIn7Days} grant{privacyScore.expiringIn7Days > 1 ? 's' : ''} expiring &lt;7d
-                    </Badge>
-                  )}
+                <div>
+                  <p className="text-sm font-semibold text-foreground">You are all caught up</p>
+                  <p className="text-xs text-muted-foreground">
+                    No organization or government department is waiting for permission right now.
+                  </p>
                 </div>
               </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => navigate(ROUTES.APP.SERVICES)}
+                className="rounded-xl shrink-0"
+              >
+                Browse Services
+              </Button>
             </CardContent>
           </Card>
-        )}
-
-        {/* Application Progress Donut */}
-        <Card className="border-border cursor-pointer hover:border-blue-500/40 transition-all" onClick={() => navigate(ROUTES.APP.APPLICATIONS)}>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Applications</span>
-              <TrendingUp className="w-4 h-4 text-blue-500" />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {([
-                { label: 'Total', val: applications.length, color: 'text-foreground' },
-                { label: 'Action Needed', val: applications.filter(a => a.status === 'action_required').length, color: 'text-amber-600' },
-                { label: 'Under Review', val: applications.filter(a => a.status === 'under_review').length, color: 'text-blue-600' },
-                { label: 'Completed', val: applications.filter(a => a.status === 'completed').length, color: 'text-emerald-600' },
-              ] as const).map((s) => (
-                <div key={s.label} className="p-2 rounded-lg bg-muted/40 text-center">
-                  <p className={`text-lg font-black ${s.color}`}>{s.val}</p>
-                  <p className="text-[9px] text-muted-foreground font-medium mt-0.5">{s.label}</p>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Document Deadline Strip */}
-        <Card className="border-border cursor-pointer hover:border-purple-500/40 transition-all" onClick={() => navigate(ROUTES.APP.DOCUMENTS_EXPIRING)}>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Doc Deadlines</span>
-              <Clock className="w-4 h-4 text-purple-500" />
-            </div>
-            <div className="space-y-2">
-              {expiringOrOverdueDocs.slice(0, 3).map(({ doc, daysLeft }) => (
-                <div key={doc.id} className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground truncate flex-1 pr-2">{doc.name || doc.title}</span>
-                  <Badge variant="outline" className={`text-[9px] font-bold shrink-0 ${
-                    daysLeft <= 0 ? 'bg-rose-500/10 text-rose-600 border-rose-500/30' : 'bg-amber-500/10 text-amber-600 border-amber-500/30'
-                  }`}>
-                    {daysLeft <= 0 ? 'EXPIRED' : `${daysLeft}d left`}
-                  </Badge>
-                </div>
-              ))}
-              {expiringOrOverdueDocs.length === 0 && (
-                <p className="text-xs text-emerald-600 font-semibold flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> All documents current
-                </p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-
-
-      {/* 5. Quick Actions Grid */}
-      <div>
-        <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-3">
-          Quick Civic Operations
-        </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          {[
-            {
-              label: 'Action Center',
-              desc: `${pendingActions.length} items waiting`,
-              icon: Zap,
-              color: 'text-amber-500 bg-amber-500/10',
-              url: ROUTES.APP.ACTIONS,
-            },
-            {
-              label: 'Smart Identity',
-              desc: 'QR & Proofs',
-              icon: ShieldCheck,
-              color: 'text-emerald-500 bg-emerald-500/10',
-              url: ROUTES.APP.IDENTITY,
-            },
-            {
-              label: 'Document Vault',
-              desc: 'Upload & renew',
-              icon: FileText,
-              color: 'text-blue-500 bg-blue-500/10',
-              url: ROUTES.APP.DOCUMENTS,
-            },
-            {
-              label: 'Family Hub',
-              desc: 'Manage dependents',
-              icon: Users,
-              color: 'text-indigo-500 bg-indigo-500/10',
-              url: ROUTES.APP.FAMILY,
-            },
-            {
-              label: 'Services',
-              desc: 'Browse catalog',
-              icon: Briefcase,
-              color: 'text-purple-500 bg-purple-500/10',
-              url: ROUTES.APP.SERVICES,
-            },
-            {
-              label: 'Security Center',
-              desc: 'Devices & audit',
-              icon: Lock,
-              color: 'text-sky-500 bg-sky-500/10',
-              url: ROUTES.APP.SECURITY,
-            },
-          ].map((act, idx) => {
-            const Icon = act.icon
-            return (
-              <button
-                key={idx}
-                onClick={() => navigate(act.url)}
-                className="flex flex-col items-start p-4 rounded-xl border border-border bg-card hover:bg-muted/60 transition-all text-left group shadow-sm"
-              >
-                <div className={`p-2.5 rounded-xl ${act.color} mb-3 group-hover:scale-105 transition-transform`}>
-                  <Icon className="w-5 h-5" />
-                </div>
-                <span className="text-xs font-bold text-foreground leading-tight">{act.label}</span>
-                <span className="text-[11px] text-muted-foreground mt-0.5">{act.desc}</span>
-              </button>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* 6. Main Content Double-Column: Applications Tracker & Family Overview */}
-      <div className="grid lg:grid-cols-3 gap-6">
-        {/* Left 2 Cols: Active Applications Overview */}
-        <div className="lg:col-span-2 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-base font-bold text-foreground">
-              Recent Application Lifecycles
-            </h2>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-xs text-primary font-semibold"
-              onClick={() => navigate(ROUTES.APP.APPLICATIONS)}
-            >
-              View all ({applications.length}) <ChevronRight className="w-4 h-4 ml-1" />
-            </Button>
-          </div>
-
-          <div className="space-y-3">
-            {applications.slice(0, 3).map((app) => (
-              <Card
-                key={app.id}
-                onClick={() => navigate(`/app/applications/${app.id}`)}
-                className="cursor-pointer hover:border-primary/40 transition-all hover:shadow-subtle p-4"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border/50">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-primary">
-                        {app.applicationNumber}
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+            {pendingConsents.slice(0, 2).map((req) => (
+              <Card key={req.id} className="border-primary/35 bg-primary/[0.03] flex flex-col">
+                <CardContent className="p-5 flex flex-col justify-between h-full gap-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="primary" size="sm">Permission Request</Badge>
+                      <span className="text-[11px] font-medium text-muted-foreground">
+                        {req.durationDays} days access
                       </span>
-                      <StatusIndicator status={app.status} />
                     </div>
-                    <h3 className="text-sm font-bold text-foreground mt-1">{app.serviceName}</h3>
-                    <p className="text-xs text-muted-foreground">{app.department}</p>
+                    <h3 className="text-sm font-bold text-foreground">
+                      {req.organizationName} asks to view your data
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      <span className="font-semibold text-foreground">Reason:</span> {req.purpose}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {req.requestedFields.map((field) => (
+                        <span
+                          key={field}
+                          className="px-2 py-0.5 rounded-md bg-card border border-border text-[11px] text-foreground"
+                        >
+                          {FIELD_LABELS[field] || field.replace(/_/g, ' ')}
+                        </span>
+                      ))}
+                    </div>
                   </div>
 
-                  <div className="text-left sm:text-right">
-                    <span className="text-xs text-muted-foreground">Step {app.currentStep} of {app.totalSteps}</span>
-                    <div className="w-28 sm:w-32 bg-muted rounded-full h-1.5 mt-1 overflow-hidden">
-                      <div
-                        className="bg-primary h-full rounded-full transition-all duration-500"
-                        style={{ width: `${(app.currentStep / app.totalSteps) * 100}%` }}
-                      />
-                    </div>
+                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/60">
+                    <Button
+                      size="sm"
+                      disabled={busyConsentId === req.id}
+                      onClick={() => handleApproveConsent(req)}
+                      className="flex-1 rounded-xl gap-1.5"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Approve</span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busyConsentId === req.id}
+                      onClick={() => handleDenyConsent(req)}
+                      className="flex-1 rounded-xl gap-1.5 text-rose-600 hover:text-rose-700 border-rose-500/30 hover:bg-rose-500/10"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Deny</span>
+                    </Button>
                   </div>
-                </div>
+                </CardContent>
+              </Card>
+            ))}
 
-                <div className="pt-3 flex items-center justify-between text-xs text-muted-foreground">
-                  <span className="truncate">
-                    Latest: <strong className="text-foreground font-medium">{app.timeline[app.timeline.length - 1]?.title || 'Processing'}</strong>
-                  </span>
-                  <span className="shrink-0 ml-2 font-mono text-[11px]">
-                    {new Date(app.updatedAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
-                  </span>
-                </div>
+            {actionRequiredApps.slice(0, 1).map((app) => (
+              <Card key={app.id} className="border-amber-500/35 bg-amber-500/[0.04] flex flex-col">
+                <CardContent className="p-5 flex flex-col justify-between h-full gap-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="attention" size="sm">Application Needs Document</Badge>
+                      <span className="text-xs font-mono text-muted-foreground">#{app.applicationNumber}</span>
+                    </div>
+                    <h3 className="text-sm font-bold text-foreground">{app.serviceName}</h3>
+                    <p className="text-xs text-muted-foreground">
+                      {app.actionRequiredMessage || 'Please upload the requested document so your application can move forward.'}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    onClick={() => navigate(ROUTES.APP.APPLICATION_DETAIL(app.id))}
+                    className="w-full rounded-xl mt-auto"
+                  >
+                    Upload & Continue
+                  </Button>
+                </CardContent>
+              </Card>
+            ))}
+
+            {pendingConsents.length === 0 && expiringDocs.slice(0, 1).map((doc) => (
+              <Card key={doc.id} className="border-border bg-card flex flex-col">
+                <CardContent className="p-5 flex flex-col justify-between h-full gap-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="warning" size="sm">Renewal Reminder</Badge>
+                      <Clock className="w-4 h-4 text-amber-500" />
+                    </div>
+                    <h3 className="text-sm font-bold text-foreground">{doc.title}</h3>
+                    <p className="text-xs text-muted-foreground">
+                      {doc.expiryDate
+                        ? `Expires on ${doc.expiryDate}. Renewing early avoids delays when applying for services.`
+                        : 'This document is due for renewal soon.'}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => navigate(ROUTES.APP.DOCUMENTS_EXPIRING)}
+                    className="w-full rounded-xl mt-auto"
+                  >
+                    Check Renewal Details
+                  </Button>
+                </CardContent>
               </Card>
             ))}
           </div>
-        </div>
+        )}
+      </section>
 
-        {/* Right 1 Col: Family & Dependents Hub Widget */}
-        <div className="space-y-4">
-          <Card className="border-border bg-card shadow-sm">
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="p-1.5 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
-                    <Users className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <CardTitle className="text-sm">Family & Dependents</CardTitle>
-                    <CardDescription className="text-xs">Delegated legal authority</CardDescription>
-                  </div>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-xs text-primary font-semibold px-2.5 py-1 h-auto shrink-0 hover:bg-primary/10"
-                  onClick={() => navigate(ROUTES.APP.FAMILY)}
-                >
-                  Manage
-                </Button>
+      {/* 3. What Would You Like To Do? (4 Clear Everyday Tiles) */}
+      <section className="space-y-3">
+        <h2 className="text-base font-display font-bold text-foreground">
+          What would you like to do?
+        </h2>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+          <Card
+            onClick={() => navigate(ROUTES.APP.SERVICES)}
+            className="cursor-pointer hover:border-primary/50 hover:shadow-elevation transition-all group"
+          >
+            <CardContent className="p-5 flex flex-col justify-between h-full gap-3">
+              <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                <Briefcase className="w-5 h-5" />
               </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {familyMembers.map((member) => (
-                <div
-                  key={member.id}
-                  onClick={() => navigate(`/app/family/${member.id}`)}
-                  className="flex items-center justify-between p-2.5 rounded-xl border border-border bg-muted/30 hover:bg-muted/60 transition-all cursor-pointer group"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-sm border border-border shrink-0">
-                      {(member.fullName || member.name || 'FM').slice(0, 2).toUpperCase()}
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-foreground group-hover:text-primary transition-colors">
-                        {member.fullName || member.name}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {member.relationship || member.relation} • {member.isMinor ? 'Minor Child' : 'Adult Member'}
-                      </p>
-                    </div>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-transform group-hover:translate-x-0.5" />
-                </div>
-              ))}
-
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full text-xs font-bold rounded-xl mt-2"
-                onClick={() => navigate(ROUTES.APP.FAMILY_DELEGATION)}
-              >
-                Review Delegations
-              </Button>
+              <div>
+                <h3 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">
+                  Apply for a Service
+                </h3>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Passport, Driving License, PAN, Certificates & more
+                </p>
+              </div>
             </CardContent>
           </Card>
 
-          {/* AI Civic Assistant Box */}
-          <Card className="border-primary/20 bg-gradient-to-br from-card to-primary/5 shadow-sm">
-            <CardContent className="p-4 space-y-3">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-primary/15 text-primary">
-                  <Bot className="w-4 h-4" />
-                </div>
-                <span className="text-xs font-bold text-foreground">CiviqOne Copilot</span>
+          <Card
+            onClick={() => navigate(ROUTES.APP.DOCUMENTS)}
+            className="cursor-pointer hover:border-primary/50 hover:shadow-elevation transition-all group"
+          >
+            <CardContent className="p-5 flex flex-col justify-between h-full gap-3">
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <FileText className="w-5 h-5" />
               </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Need guidance applying for your family or checking document renewal rules? Ask in 5 regional languages.
-              </p>
-              <Button
-                size="sm"
-                variant="outline"
-                className="w-full text-xs font-bold rounded-xl"
-                onClick={() => navigate(ROUTES.APP.ASSISTANT)}
+              <div>
+                <h3 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">
+                  My Documents ({documents.length})
+                </h3>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Keep Aadhaar, PAN, and certificates safe in one place
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card
+            onClick={() => navigate(ROUTES.APP.APPLICATIONS)}
+            className="cursor-pointer hover:border-primary/50 hover:shadow-elevation transition-all group"
+          >
+            <CardContent className="p-5 flex flex-col justify-between h-full gap-3">
+              <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+                <Layers className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">
+                  Track Applications ({activeAppsCount})
+                </h3>
+                <p className="text-xs text-muted-foreground mt-1">
+                  See live step-by-step status of what you applied for
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card
+            onClick={() => navigate(ROUTES.APP.PRIVACY)}
+            className="cursor-pointer hover:border-primary/50 hover:shadow-elevation transition-all group"
+          >
+            <CardContent className="p-5 flex flex-col justify-between h-full gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                <Lock className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">
+                  Data Permissions ({activeGrants.length} active)
+                </h3>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {pendingConsents.length > 0
+                    ? `${pendingConsents.length} request waiting for you`
+                    : 'Choose which banks or offices can view your data'}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      {/* 4. Clean 2-Column Overview: Applications + AI Help & Family */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        {/* Left: My Applications */}
+        <Card className="lg:col-span-7 flex flex-col">
+          <CardHeader className="pb-3 flex flex-row items-center justify-between space-y-0">
+            <div>
+              <CardTitle className="text-base font-display">My Applications</CardTitle>
+              <CardDescription className="text-xs">
+                Your recent requests and current progress
+              </CardDescription>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate(ROUTES.APP.APPLICATIONS)}
+              className="text-xs text-primary gap-1"
+            >
+              <span>View all</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Button>
+          </CardHeader>
+
+          <CardContent className="space-y-3 flex-1">
+            {applications.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border p-8 text-center space-y-3 bg-muted/20 h-full flex flex-col items-center justify-center">
+                <p className="text-sm font-semibold text-foreground">No applications yet</p>
+                <p className="text-xs text-muted-foreground max-w-sm">
+                  When you apply for a license, certificate, or government scheme, you can track every step right here.
+                </p>
+                <Button size="sm" onClick={() => navigate(ROUTES.APP.SERVICES)} className="rounded-xl">
+                  Explore Services
+                </Button>
+              </div>
+            ) : (
+              applications.slice(0, 3).map((app) => {
+                const statusMeta = formatAppStatus(app.status)
+                const pct = Math.round((app.currentStep / Math.max(app.totalSteps, 1)) * 100)
+                return (
+                  <div
+                    key={app.id}
+                    onClick={() => navigate(ROUTES.APP.APPLICATION_DETAIL(app.id))}
+                    className="cursor-pointer rounded-xl border border-border/80 bg-muted/20 hover:bg-muted/40 hover:border-primary/40 p-4 transition-all space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Badge variant={statusMeta.variant} size="sm">
+                            {statusMeta.label}
+                          </Badge>
+                          <span className="text-[11px] font-mono text-muted-foreground">
+                            #{app.applicationNumber}
+                          </span>
+                        </div>
+                        <h3 className="text-sm font-bold text-foreground mt-1.5">
+                          {app.serviceName}
+                        </h3>
+                        <p className="text-xs text-muted-foreground">{app.department}</p>
+                      </div>
+                      <span className="text-xs font-semibold text-foreground shrink-0">
+                        Step {app.currentStep} of {app.totalSteps}
+                      </span>
+                    </div>
+
+                    <div className="w-full h-1.5 rounded-full bg-muted overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${app.status === 'action_required'
+                          ? 'bg-amber-500'
+                          : app.status === 'completed' || app.status === 'approved'
+                            ? 'bg-emerald-500'
+                            : 'bg-primary'
+                          }`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+
+                    {app.actionRequiredMessage && (
+                      <p className="text-xs text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span className="line-clamp-1">{app.actionRequiredMessage}</span>
+                      </p>
+                    )}
+                  </div>
+                )
+              })
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Right: Quick AI Question Box + Family & Bills */}
+        <div className="lg:col-span-5 flex flex-col gap-5">
+          <Card className="border-primary/25 bg-gradient-to-br from-primary/[0.05] via-card to-card">
+            <CardHeader className="pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
+                  <Bot className="w-5 h-5" />
+                </div>
+                <div>
+                  <CardTitle className="text-base font-display flex items-center gap-1.5">
+                    <span>Ask CiviqOne AI</span>
+                    <Sparkles className="w-3.5 h-3.5 text-primary" />
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Get simple answers in 9 Indian languages
+                  </CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <form onSubmit={handleQuickAiSubmit} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={quickAiInput}
+                  onChange={(e) => setQuickAiInput(e.target.value)}
+                  placeholder="Ask e.g. 'How do I renew my license?'"
+                  className="flex-1 h-9 rounded-xl border border-input bg-background px-3 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:ring-2 focus:ring-primary/30"
+                />
+                <Button type="submit" size="sm" className="h-9 px-3 rounded-xl shrink-0 gap-1">
+                  <span>Ask</span>
+                  <Send className="w-3 h-3" />
+                </Button>
+              </form>
+
+              <div className="flex flex-wrap gap-1.5">
+                {QUICK_AI_QUESTIONS.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    onClick={() => navigate(`${ROUTES.APP.ASSISTANT}?q=${encodeURIComponent(q)}`)}
+                    className="px-2.5 py-1 rounded-lg border border-border bg-card hover:bg-primary/10 hover:border-primary/40 hover:text-primary text-[11px] font-medium text-foreground transition-colors cursor-pointer"
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="flex-1 flex flex-col justify-between">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base font-display">Family & Payments</CardTitle>
+              <CardDescription className="text-xs">
+                Manage family accounts and pay service fees
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div
+                onClick={() => navigate(ROUTES.APP.FAMILY)}
+                className="cursor-pointer flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-muted/20 hover:bg-muted/40 p-3.5 transition-colors"
               >
-                Open Assistant Console
-              </Button>
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <Users className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground">Family Members</p>
+                    <p className="text-xs text-muted-foreground truncate">
+                      {familyMembers.length > 0
+                        ? `${familyMembers.length} family member${familyMembers.length === 1 ? '' : 's'} linked`
+                        : 'Link spouse, children, or parents'}
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-muted-foreground shrink-0" />
+              </div>
+
+              <div
+                onClick={() => navigate(ROUTES.APP.PAYMENTS)}
+                className="cursor-pointer flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-muted/20 hover:bg-muted/40 p-3.5 transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <CreditCard className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground">Bills & Receipts</p>
+                    <p className="text-xs text-muted-foreground truncate">
+                      {pendingPayments.length > 0
+                        ? `${pendingPayments.length} pending payment${pendingPayments.length === 1 ? '' : 's'}`
+                        : 'All paid • Download tax & fee receipts'}
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-muted-foreground shrink-0" />
+              </div>
             </CardContent>
           </Card>
         </div>
       </div>
 
-      {/* 7. Recommended Civic Services Directory */}
-      <div>
-        <div className="flex items-center justify-between mb-4">
+      {/* 5. Popular Citizen Services (Aligned equal-height cards) */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
           <div>
-            <h2 className="font-display text-base font-bold text-foreground">
-              Recommended Statutory Services
+            <h2 className="text-base font-display font-bold text-foreground">
+              Popular Services You Can Apply For
             </h2>
             <p className="text-xs text-muted-foreground">
-              Frequently accessed civic procedures with automated pre-fill
+              Your saved details are pre-filled automatically to save time
             </p>
           </div>
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
-            className="text-xs font-semibold rounded-xl"
             onClick={() => navigate(ROUTES.APP.SERVICES)}
+            className="text-xs text-primary gap-1"
           >
-            Explore all services <ArrowRight className="w-3.5 h-3.5 ml-1" />
+            <span>See all services</span>
+            <ArrowRight className="w-3.5 h-3.5" />
           </Button>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {services.slice(0, 3).map((srv) => (
-            <Card key={srv.id} className="flex flex-col justify-between hover:shadow-card transition-all">
-              <CardContent className="p-5">
-                <div className="flex items-start justify-between gap-2 mb-2">
-                  <Badge variant="outline" size="sm">
-                    {srv.category.replace('_', ' ')}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+          {popularServices.map((service) => (
+            <Card
+              key={service.id}
+              className="flex flex-col hover:border-primary/40 hover:shadow-elevation transition-all"
+            >
+              <CardContent className="p-5 flex flex-col flex-1 gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <Badge variant="neutral" size="sm" className="capitalize text-[11px]">
+                    {service.category.replace('_', ' ')}
                   </Badge>
-                  <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                    {srv.processingTime}
+                  <span className="text-xs text-muted-foreground font-medium">
+                    {service.processingTime}
                   </span>
                 </div>
 
-                <h3 className="text-sm font-bold text-foreground line-clamp-1">{srv.title}</h3>
-                <p className="text-xs text-muted-foreground mt-1 line-clamp-2 leading-relaxed">
-                  {srv.description}
-                </p>
+                <div className="space-y-1.5 flex-1">
+                  <h3 className="text-sm font-bold text-foreground leading-snug">
+                    {service.title}
+                  </h3>
+                  <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                    {service.description}
+                  </p>
+                </div>
 
-                <div className="mt-4 pt-3 border-t border-border/50 flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">
-                    Gov Fee: <strong className="text-foreground">{srv.governmentFee > 0 ? `₹${srv.governmentFee}` : 'Free'}</strong>
-                  </span>
+                <div className="mt-auto pt-3.5 border-t border-border/60 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] text-muted-foreground font-medium">Fee</p>
+                    <p className="text-sm font-bold text-foreground">
+                      {service.governmentFee === 0 ? 'Free' : `₹${service.governmentFee}`}
+                    </p>
+                  </div>
                   <Button
-                    variant="primary"
                     size="sm"
-                    className="text-xs h-8 px-3 font-semibold rounded-xl"
-                    onClick={() => navigate(`/app/services`)}
+                    onClick={() => navigate(ROUTES.APP.SERVICE_DETAIL(service.id))}
+                    className="rounded-xl shrink-0"
                   >
                     Apply Now
                   </Button>
@@ -725,42 +724,23 @@ export function DashboardPage() {
             </Card>
           ))}
         </div>
-      </div>
-        </div>
+      </section>
 
-        {/* Right 4 Cols: Citizen Intelligence Telemetry Rail & Anomaly Radar */}
-        <div className="lg:col-span-4 lg:sticky lg:top-20 space-y-6">
-          <CitizenIntelligenceRail />
-        </div>
-      </div>
-
-      {/* Interactive 3D Glassmorphic Digital ID Modal (Section 28) */}
+      {/* Digital ID Card Modal */}
       <Dialog open={digitalIdModalOpen} onOpenChange={setDigitalIdModalOpen}>
-        <DialogContent className="max-w-2xl p-6 sm:p-8">
-          <DialogHeader className="mb-2">
-            <div className="flex items-center justify-between">
-              <DialogTitle className="text-base font-bold flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-primary" />
-                CiviqOne Sovereign Digital ID
-              </DialogTitle>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setDigitalIdModalOpen(false)
-                  navigate(ROUTES.APP.IDENTITY)
-                }}
-                className="text-xs font-semibold rounded-xl"
-              >
-                Go to Full Identity Page <ArrowRight className="w-3.5 h-3.5 ml-1" />
-              </Button>
-            </div>
+        <DialogContent className="sm:max-w-[460px] bg-card border-border p-6 shadow-2xl">
+          <DialogHeader className="mb-3">
+            <DialogTitle className="text-lg font-display font-bold flex items-center gap-2">
+              <QrCode className="w-5 h-5 text-primary" />
+              <span>My CiviqOne Digital ID</span>
+            </DialogTitle>
             <DialogDescription className="text-xs">
-              Digital civic identity card with smooth front and back flip. Click or press Space to flip.
+              Click the card to flip between your ID summary and verification QR code.
             </DialogDescription>
           </DialogHeader>
 
           <CiviqOneCard
+            data={cardData}
             onViewCredentials={() => {
               setDigitalIdModalOpen(false)
               navigate(ROUTES.APP.IDENTITY)

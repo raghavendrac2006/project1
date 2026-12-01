@@ -8,7 +8,6 @@
 [![Vite](https://img.shields.io/badge/Vite-5.x-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-3.4+-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
-[![AWS Enterprise](https://img.shields.io/badge/AWS-Enterprise_Ready-FF9900?style=for-the-badge&logo=amazon-aws&logoColor=white)](docs/AWS_ARCHITECTURE.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 [![Security](https://img.shields.io/badge/Security-Zero_Secrets_Policy-blueviolet?style=for-the-badge)](SECURITY.md)
 
@@ -16,7 +15,7 @@
   <b>A next-generation digital civic infrastructure empowering citizens with complete cryptographic sovereignty over personal data, verifiable credentials, and dynamic institutional consent lifecycles.</b>
 </p>
 
-[Key Features](#-key-features) • [Visual Previews](#-visual-previews) • [AWS Cloud Architecture](#-aws-enterprise-cloud-architecture) • [Folder Structure](#-folder-structure) • [Setup Instructions](#-quick-start--setup-instructions) • [Environment Reference](#-environment-variables) • [Contributing](#-contributing)
+[Key Features](#-key-features) • [Visual Previews](#-visual-previews) • [Folder Structure](#-folder-structure) • [Setup Instructions](#-quick-start--setup-instructions) • [Environment Reference](#-environment-variables) • [Contributing](#-contributing)
 
 </div>
 
@@ -83,64 +82,6 @@
 
 ---
 
-## ☁️ AWS Enterprise Cloud Architecture
-
-CiviqOne is engineered for enterprise-grade scalability, zero-trust security, and high availability on Amazon Web Services (AWS).
-
-<div align="center">
-  <img src="docs/architecture/aws-cloud-architecture.png" alt="CiviqOne AWS Cloud Architecture" width="950" />
-</div>
-
-### Architecture Topology Overview
-
-```mermaid
-flowchart LR
-    subgraph Edge["Global Edge Layer"]
-        R53["Route 53 DNS"] --> WAF["AWS WAF"]
-        WAF --> CF["CloudFront CDN"]
-    end
-
-    subgraph App["Container Compute"]
-        ALB["Application Load Balancer"]
-        ECS["AWS ECS Fargate (FastAPI API)"]
-    end
-
-    subgraph Data["Encrypted Data Tier"]
-        RDS[("Aurora PostgreSQL Multi-AZ")]
-        Redis[("ElastiCache Redis")]
-        S3Vault["Amazon S3 Vault (SSE-KMS + Object Lock)"]
-    end
-
-    subgraph Security["Governance & Cryptography"]
-        KMS["AWS KMS (CMK Keys)"]
-        SM["Secrets Manager"]
-        Trail["CloudTrail & CloudWatch"]
-    end
-
-    CF -->|Static Assets| S3_UI["S3 Frontend Bucket"]
-    CF -->|Dynamic API /api/v1/*| ALB
-    ALB --> ECS
-    ECS --> RDS
-    ECS --> Redis
-    ECS --> S3Vault
-    S3Vault -.-> KMS
-    ECS -.-> SM
-    ECS -.-> Trail
-```
-
-### Key Infrastructure Pillars
-
-1. **Edge & Perimeter Security**: **Amazon CloudFront** + **Route 53** with **AWS WAF** inspecting traffic at the edge (OWASP Top 10, DDoS mitigation, and rate limiting).
-2. **Containerized Serverless Compute**: **AWS ECS Fargate** runs containerized FastAPI microservices across private multi-AZ subnets behind an **Application Load Balancer (ALB)**.
-3. **Multi-AZ Resilient Database**: **Amazon Aurora PostgreSQL Serverless v2** with automatic multi-AZ failover (< 30s) and read-replicas for high-throughput reporting.
-4. **Tamper-Proof Document Vault**: **Amazon S3** with **SSE-KMS** Customer Managed Keys and **S3 Object Lock (Compliance Mode)** ensuring write-once-read-many (WORM) storage for official verification certificates.
-5. **Real-Time Revocation Cache**: **Amazon ElastiCache Redis** maintains low-latency session locks and instant consent revocation lookup tables.
-6. **Zero-Secret Secrets Management**: **AWS Secrets Manager** injects credentials at runtime without storing secrets in source control.
-
-> 📖 **Deep Dive**: For full technical specifications, subnet CIDR tables, RPO/RTO metrics, and compliance mappings, see [docs/AWS_ARCHITECTURE.md](docs/AWS_ARCHITECTURE.md).
-
----
-
 ## 📂 Folder Structure
 
 The repository adheres strictly to **Domain-Driven Feature Isolation (DDFI)**. Each business domain is self-contained with explicit public barrel exports.
@@ -165,9 +106,8 @@ project1/
 │   ├── requirements.txt          # Python dependencies
 │   └── run_server.py             # Local development server runner
 ├── docs/                         # Architecture & Documentation
-│   ├── architecture/             # AWS Cloud Architecture diagrams
 │   ├── screenshots/              # High-resolution UI screenshots
-│   └── AWS_ARCHITECTURE.md       # Comprehensive cloud infrastructure whitepaper
+│   └── 1st_review_12_slides.txt  # 1st Review presentation slides notes
 ├── public/                       # Static public web assets & logos
 ├── src/                          # Frontend Application (React 19 + TypeScript)
 │   ├── app/                      # Application root & providers
@@ -377,7 +317,7 @@ We follow [Conventional Commits](https://www.conventionalcommits.org/):
 ```bash
 feat(vault): add SHA-256 integrity inspection
 fix(auth): correct WebAuthn passkey registration flow
-docs(architecture): update AWS cloud infrastructure diagram
+docs(architecture): update system architecture documentation
 ```
 
 ---

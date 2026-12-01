@@ -136,12 +136,15 @@ export const supportService = {
 
   async sendLiveMessage(text: string): Promise<LiveChatMessage> {
     const session = civicStorage.getLiveChatSession()
+    const currentUser = civicStorage.getUser()
+    const citizenName = currentUser?.name || 'Citizen'
+    const apps = civicStorage.getApplications()
     const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
     const citizenMsg: LiveChatMessage = {
       id: `msg_cit_${Date.now()}`,
       sender: 'citizen',
-      senderName: 'You (Aarav Mehta)',
+      senderName: `You (${citizenName})`,
       text,
       timestamp: nowTime,
     }
@@ -149,20 +152,22 @@ export const supportService = {
     session.messages.push(citizenMsg)
     civicStorage.saveLiveChatSession(session)
 
-    // Simulate realistic officer reply after a short delay
+    // Simulate realistic officer reply grounded in the citizen's live records
     setTimeout(() => {
       const currentSession = civicStorage.getLiveChatSession()
       const lower = text.toLowerCase()
-      let replyText = `Thank you for the update, Aarav ji. I am verifying this with the ${currentSession.officerDepartment} database right now. Your statutory record is in order.`
+      let replyText = `Thank you for the update, ${citizenName}. I am checking your request with ${currentSession.officerDepartment} right now.`
 
-      if (lower.includes('license') || lower.includes('driving') || lower.includes('rto')) {
-        replyText = `I have pulled up your Driving License application (#KA-RTO-2026-992140). The re-uploaded utility bill is now marked verified on our terminal. The smart card dispatch authorization will be completed within 24 hours.`
-      } else if (lower.includes('mutation') || lower.includes('property') || lower.includes('khata')) {
-        replyText = `Regarding your E-Khata Mutation (#KA-REV-2026-004812), the statutory public notice stage ends on 29 September 2026. If no disputes are entered, the digital title certificate will be stamped and auto-issued to your vault.`
+      const matchingApp = apps.find((a) =>
+        `${a.serviceName} ${a.department}`.toLowerCase().split(/\s+/).some((w) => w.length > 3 && lower.includes(w))
+      ) || apps[0]
+
+      if ((lower.includes('license') || lower.includes('driving') || lower.includes('rto') || lower.includes('application')) && matchingApp) {
+        replyText = `I checked your application #${matchingApp.applicationNumber} (${matchingApp.serviceName}). Current status is "${matchingApp.status.replace('_', ' ')}" at step ${matchingApp.currentStep} of ${matchingApp.totalSteps}.`
       } else if (lower.includes('tax') || lower.includes('payment') || lower.includes('bill')) {
-        replyText = `I have flagged your payment ledger for audit reconciliation with the treasury accounts department. A revised receipt reflecting the rebate will be generated shortly.`
+        replyText = `I have flagged your payment ledger for reconciliation. Any completed receipt can also be downloaded directly from your Bills & Payments page.`
       } else if (lower.includes('callback') || lower.includes('call') || lower.includes('phone')) {
-        replyText = `Certainly. I have logged an expedited telephone callback request on your registered mobile (9845012345). A senior duty officer will call you within 15 minutes.`
+        replyText = `I have logged a callback request to your registered mobile (${currentUser?.phone || 'on file'}). An officer will call you shortly.`
       }
 
       const officerMsg: LiveChatMessage = {

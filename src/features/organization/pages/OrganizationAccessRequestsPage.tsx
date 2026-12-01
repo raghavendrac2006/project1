@@ -17,6 +17,7 @@ import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/Dialog'
 import { Input } from '@/components/ui/Input'
 import { organizationService } from '@/services/organization.service'
+import { civicStorage } from '@/services/storage'
 import { useToast } from '@/hooks'
 import type { ConsentRequest, ConsentField } from '@/types'
 
@@ -26,9 +27,11 @@ export function OrganizationAccessRequestsPage() {
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [modalOpen, setModalOpen] = useState(false)
 
+  const registeredCitizens = civicStorage.getCitizenAccounts()
+
   // Form
-  const [citizenName, setCitizenName] = useState('Rajesh K. Sharma')
-  const [citizenId, setCitizenId] = useState('usr_civiqone_99182')
+  const [citizenName, setCitizenName] = useState(registeredCitizens[0]?.name || 'Rajesh Sharma')
+  const [citizenId, setCitizenId] = useState(registeredCitizens[0]?.civiqId || 'CIV-2026-004281')
   const [purpose, setPurpose] = useState('Comprehensive Health Risk Underwriting & Claim Verification')
   const [durationDays, setDurationDays] = useState(30)
   const [selectedFields, setSelectedFields] = useState<ConsentField[]>([
@@ -229,10 +232,24 @@ export function OrganizationAccessRequestsPage() {
           </div>
 
           <form onSubmit={handleCreateRequest} className="space-y-4 my-2 text-xs">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="font-semibold text-foreground">Citizen Name</label>
-                <Input value={citizenName} onChange={(e) => setCitizenName(e.target.value)} required />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-1 sm:col-span-2">
+                <label className="font-semibold text-foreground">Target Citizen (CiviqID)</label>
+                <select
+                  value={citizenId}
+                  onChange={(e) => {
+                    const selected = registeredCitizens.find((c) => c.civiqId === e.target.value)
+                    setCitizenId(e.target.value)
+                    if (selected) setCitizenName(selected.name)
+                  }}
+                  className="w-full h-10 px-3 rounded-xl border border-input bg-card text-xs font-medium text-foreground"
+                >
+                  {registeredCitizens.map((c) => (
+                    <option key={c.civiqId} value={c.civiqId}>
+                      {c.name} ({c.civiqId})
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="space-y-1">
                 <label className="font-semibold text-foreground">Duration (Days)</label>

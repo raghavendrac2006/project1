@@ -3,7 +3,7 @@ import { z } from 'zod'
 export const loginSchema = z.object({
   identifier: z
     .string()
-    .min(3, 'Enter a valid registered email or 10-digit mobile number'),
+    .min(3, 'Enter a valid CiviqID, email, or 10-digit mobile number'),
   password: z
     .string()
     .min(6, 'Password must be at least 6 characters'),
@@ -24,9 +24,11 @@ export const registerSchema = z
     phone: z
       .string()
       .regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit mobile number'),
+    otpChannel: z.enum(['phone', 'email']),
     nationalId: z
       .string()
-      .min(12, 'National ID must be at least 12 characters'),
+      .optional()
+      .or(z.literal('')),
     password: z
       .string()
       .min(8, 'Password must be at least 8 characters')

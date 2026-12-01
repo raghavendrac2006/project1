@@ -2,7 +2,7 @@ version: '3.8'
 
 services:
   # ==========================================
-  # PostgreSQL Database (Simulates AWS RDS)
+  # PostgreSQL Database
   # ==========================================
   postgres:
     image: postgres:16-alpine

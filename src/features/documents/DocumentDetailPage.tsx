@@ -160,7 +160,7 @@ export function DocumentDetailPage() {
                   </span>
                   <p className="text-sm font-bold text-foreground mt-0.5 flex items-center gap-1.5">
                     <User className="w-3.5 h-3.5 text-primary" />
-                    {doc.ownerName || 'Self (Rajesh K. Sharma)'}
+                    {doc.ownerName || civicStorage.getUser()?.name || 'Myself'}
                   </p>
                 </div>
 

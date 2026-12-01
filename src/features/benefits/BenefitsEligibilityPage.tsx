@@ -189,7 +189,7 @@ export function BenefitsEligibilityPage() {
           </Button>
         </Card>
       ) : (
-        <div className="grid md:grid-cols-2 gap-4">
+        <div className="grid md:grid-cols-2 gap-4 items-stretch">
           {filteredSchemes.map((scheme) => (
             <Card
               key={scheme.id}
@@ -222,7 +222,7 @@ export function BenefitsEligibilityPage() {
                 </div>
               </CardHeader>
 
-              <CardContent className="p-5 pt-0 space-y-4">
+              <CardContent className="p-5 pt-0 space-y-4 flex-1 flex flex-col">
                 <p className="text-xs text-muted-foreground leading-relaxed">{scheme.description}</p>
 
                 {/* AI Rationale Box */}
@@ -234,7 +234,7 @@ export function BenefitsEligibilityPage() {
                 </div>
 
                 {/* Footer Strip with Deadline & Action */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-border/60">
+                <div className="mt-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-border/60">
                   <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
                     {scheme.applicationDeadline ? (

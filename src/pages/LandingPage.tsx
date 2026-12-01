@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Shield,
@@ -19,82 +19,36 @@ import {
   Globe2,
   BarChart3,
   Fingerprint,
-  Cloud,
-  Database,
 } from 'lucide-react'
 import { ROUTES } from '@/constants/routes'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
-import { AwsCloudConsoleModal } from '@/components/shared/AwsCloudConsoleModal'
-
-/* ── Animated counter hook ── */
-function useCountUp(target: number, duration = 1800, start = false) {
-  const [value, setValue] = useState(0)
-  useEffect(() => {
-    if (!start) return
-    const startTime = performance.now()
-    const step = (now: number) => {
-      const elapsed = now - startTime
-      const progress = Math.min(elapsed / duration, 1)
-      const eased = 1 - Math.pow(1 - progress, 3)
-      setValue(Math.floor(eased * target))
-      if (progress < 1) requestAnimationFrame(step)
-    }
-    requestAnimationFrame(step)
-  }, [target, duration, start])
-  return value
-}
-
-/* ── Metrics with animated counting ── */
-function MetricCard({ label, value, suffix = '', color = 'text-foreground', delay = 0 }: {
-  label: string; value: number; suffix?: string; color?: string; delay?: number
-}) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [visible, setVisible] = useState(false)
-  const count = useCountUp(value, 1600, visible)
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => { if (entry.isIntersecting) setVisible(true) },
-      { threshold: 0.5 }
-    )
-    if (ref.current) observer.observe(ref.current)
-    return () => observer.disconnect()
-  }, [])
-
-  return (
-    <div
-      ref={ref}
-      className="p-5 text-center group"
-      style={{ animationDelay: `${delay}ms` }}
-    >
-      <p className={cn('font-display text-3xl sm:text-4xl font-black tabular-nums', color)}>
-        {count.toLocaleString()}{suffix}
-      </p>
-      <p className="text-xs font-semibold text-muted-foreground mt-1.5 uppercase tracking-wide">{label}</p>
-    </div>
-  )
-}
 
 /* ── Portal Card ── */
 function PortalCard({
   icon: Icon,
+  emoji,
   label,
   title,
   route,
   description,
   colorClass,
   glowClass,
+  iconContainerClass,
+  badgeClass,
   btnClass,
   delay = 0,
 }: {
   icon: React.ElementType
+  emoji: string
   label: string
   title: string
   route: string
   description: string
   colorClass: string
   glowClass: string
+  iconContainerClass: string
+  badgeClass: string
   btnClass: string
   delay?: number
 }) {
@@ -102,21 +56,31 @@ function PortalCard({
     <Link
       to={route}
       className={cn(
-        'group relative flex flex-col rounded-3xl border bg-card p-7 overflow-hidden transition-all duration-300 hover-lift animate-fade-in-up',
+        'group relative flex flex-col rounded-3xl border bg-card p-7 overflow-hidden transition-all duration-300 hover-lift animate-fade-in-up shadow-sm',
         colorClass
       )}
       style={{ animationDelay: `${delay}ms` }}
     >
       {/* Corner glow */}
-      <div className={cn('absolute -top-8 -right-8 w-36 h-36 rounded-full blur-2xl opacity-20 group-hover:opacity-35 transition-opacity', glowClass)} />
+      <div className={cn('absolute -top-8 -right-8 w-36 h-36 rounded-full blur-2xl opacity-15 dark:opacity-25 group-hover:opacity-30 dark:group-hover:opacity-40 transition-opacity', glowClass)} />
 
       {/* Header row */}
-      <div className="flex items-start justify-between mb-6">
-        <div className={cn('h-14 w-14 rounded-2xl flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform duration-300', glowClass, 'bg-opacity-20')}>
-          <Icon className="w-7 h-7 text-white" />
+      <div className="relative flex items-start justify-between mb-6">
+        <div className={cn(
+          'relative h-14 w-14 rounded-2xl flex items-center justify-center shadow-lg ring-1 ring-black/5 dark:ring-white/15 group-hover:scale-105 transition-transform duration-300 text-white',
+          iconContainerClass
+        )}>
+          <Icon className="w-7 h-7 text-white drop-shadow-sm" strokeWidth={2.2} />
+          <span
+            aria-hidden="true"
+            className="absolute -bottom-1.5 -right-1.5 h-6 w-6 rounded-full bg-card border border-border shadow-sm flex items-center justify-center text-xs leading-none"
+          >
+            {emoji}
+          </span>
         </div>
-        <span className={cn('text-[10px] font-extrabold uppercase tracking-widest px-3 py-1.5 rounded-full border', colorClass.replace('border-', 'bg-').replace('/30', '/10'))}>
-          {label}
+        <span className={cn('inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest px-3 py-1.5 rounded-full border', badgeClass)}>
+          <span aria-hidden="true">{emoji}</span>
+          <span>{label}</span>
         </span>
       </div>
 
@@ -152,7 +116,6 @@ function FeaturePill({ icon: Icon, title, description, color, delay = 0 }: {
 export function LandingPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0)
   const [heroVisible, setHeroVisible] = useState(false)
-  const [awsModalOpen, setAwsModalOpen] = useState(false)
 
   useEffect(() => {
     const t = setTimeout(() => setHeroVisible(true), 100)
@@ -181,8 +144,8 @@ export function LandingPage() {
   const trustBadges = [
     { icon: CheckCircle2, text: 'End-to-End Encrypted', color: 'text-emerald-500' },
     { icon: ShieldCheck, text: 'Zero-Knowledge Proofs', color: 'text-blue-500' },
-    { icon: Globe2, text: 'ISO 27001 Certified', color: 'text-indigo-500' },
-    { icon: Star, text: '5 Regional Languages', color: 'text-amber-500' },
+    { icon: Globe2, text: 'ISO 27001 Aligned', color: 'text-indigo-500' },
+    { icon: Star, text: '9 Regional Languages', color: 'text-amber-500' },
   ]
 
   return (
@@ -241,7 +204,7 @@ export function LandingPage() {
       </header>
 
       {/* ─── Hero Section ─── */}
-      <section className="relative pt-20 pb-24 overflow-hidden civic-grid-pattern border-b border-border/60">
+      <section className="relative pt-16 pb-16 sm:pt-20 sm:pb-20 overflow-hidden civic-grid-pattern border-b border-border/60">
         {/* Background Citizens Illustration (30% transparency) */}
         <div className="absolute inset-0 pointer-events-none select-none overflow-hidden z-0 flex items-end justify-center">
           <img
@@ -259,7 +222,7 @@ export function LandingPage() {
         <div className="absolute bottom-0 right-0 w-[400px] h-[300px] bg-gradient-to-tl from-[hsl(262_83%_58%/0.08)] to-transparent blur-3xl pointer-events-none" />
 
         <div className="relative max-w-5xl mx-auto px-4 sm:px-6 text-center">
-          {/* Sovereign & AWS Cloud Credits badges */}
+          {/* Sovereign Architecture badge */}
           <div className="flex flex-wrap items-center justify-center gap-2.5 mb-6 sm:mb-8">
             <div className={cn(
               'inline-flex items-center gap-2 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full text-[11px] sm:text-xs font-bold border shadow-sm transition-all duration-700',
@@ -269,19 +232,6 @@ export function LandingPage() {
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 pulse-glow shrink-0" />
               <span className="truncate">National Sovereign Identity Architecture · Version 2.4</span>
             </div>
-            <button
-              onClick={() => setAwsModalOpen(true)}
-              className={cn(
-                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold border shadow-sm transition-all duration-700 delay-75 cursor-pointer hover:scale-105 hover:bg-amber-500/20 active:scale-98',
-                'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30',
-                heroVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
-              )}
-              title="Launch AWS Cloud Technology Console"
-            >
-              <Cloud className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-              <span>Supported by <strong>AWS Cloud Credits</strong> (AWS Activate)</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse ml-0.5" />
-            </button>
           </div>
 
           {/* Hero headline */}
@@ -297,28 +247,27 @@ export function LandingPage() {
 
           <p
             className={cn(
-              'mt-5 sm:mt-7 text-sm sm:text-lg md:text-xl font-bold tracking-tight text-foreground/90 max-w-2xl mx-auto leading-relaxed text-balance transition-all duration-700 delay-200',
+              'mt-5 sm:mt-6 text-base sm:text-lg font-medium text-muted-foreground max-w-2xl mx-auto leading-relaxed text-balance transition-all duration-700 delay-200',
               heroVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
             )}
-            style={{ fontFamily: "'Arial Black', 'Arial-BoldMT', Gadget, sans-serif" }}
           >
             Manage your credentials, encrypted document vault, family delegations, and statutory civic services from a single zero-knowledge operating system.
           </p>
 
           {/* CTA Buttons */}
           <div className={cn(
-            'mt-10 flex flex-col sm:flex-row items-center justify-center gap-4 transition-all duration-700 delay-300',
+            'mt-9 flex flex-col sm:flex-row items-center justify-center gap-3.5 transition-all duration-700 delay-300',
             heroVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
           )}>
             <Link to={ROUTES.AUTH.LOGIN} className="w-full sm:w-auto">
-              <Button size="lg" className="w-full sm:w-auto text-sm font-bold rounded-2xl px-8">
+              <Button size="lg" className="w-full sm:w-auto text-sm font-bold rounded-2xl px-8 h-12 shadow-md">
                 <Fingerprint className="w-4 h-4" />
                 Access Citizen Workspace
                 <ArrowRight className="w-4 h-4" />
               </Button>
             </Link>
             <Link to={ROUTES.AUTH.REGISTER} className="w-full sm:w-auto">
-              <Button variant="outline" size="lg" className="w-full sm:w-auto text-sm font-bold rounded-2xl px-8 border-border hover:border-primary/40">
+              <Button variant="outline" size="lg" className="w-full sm:w-auto text-sm font-bold rounded-2xl px-8 h-12 border-border bg-card/80 hover:border-primary/40">
                 Register Sovereign Identity
               </Button>
             </Link>
@@ -326,7 +275,7 @@ export function LandingPage() {
 
           {/* Trust Badges */}
           <div className={cn(
-            'mt-14 pt-8 border-t border-border/50 flex flex-wrap items-center justify-center gap-6 text-xs text-muted-foreground font-semibold transition-all duration-700 delay-500',
+            'mt-12 pt-7 max-w-3xl mx-auto border-t border-border/50 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-xs text-muted-foreground font-semibold transition-all duration-700 delay-500',
             heroVisible ? 'opacity-100' : 'opacity-0'
           )}>
             {trustBadges.map(({ icon: Icon, text, color }) => (
@@ -339,24 +288,12 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* ─── Live Civic Metrics Strip ─── */}
-      <section className="border-b border-border/60 bg-gradient-to-b from-muted/30 to-transparent">
-        <div className="max-w-5xl mx-auto px-4">
-          <div className="grid grid-cols-2 md:grid-cols-4 divide-x divide-border/50">
-            <MetricCard label="Verified Citizen Identities" value={1400000} suffix="+" delay={0} />
-            <MetricCard label="Cryptographic Proofs Shared" value={12800000} suffix="+" delay={100} />
-            <MetricCard label="Service SLA Availability" value={9998} suffix="%" color="text-emerald-600 dark:text-emerald-400" delay={200} />
-            <MetricCard label="Sovereign Citizen Ownership" value={100} suffix="%" delay={300} />
-          </div>
-        </div>
-      </section>
-
       {/* ─── Three Portals ─── */}
-      <section className="py-24 bg-muted/15 border-b border-border/60">
+      <section className="py-20 bg-muted/15 border-b border-border/60">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Section header */}
-          <div className="text-center max-w-3xl mx-auto mb-16 animate-fade-in-up">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-primary/8 text-primary border border-primary/15 mb-5 shadow-sm">
+          <div className="text-center max-w-3xl mx-auto mb-12 animate-fade-in-up">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20 mb-5 shadow-sm">
               <Cpu className="w-3.5 h-3.5" />
               <span>Independent Multi-Portal Architecture</span>
             </div>
@@ -372,34 +309,43 @@ export function LandingPage() {
           <div className="grid md:grid-cols-3 gap-6 items-stretch">
             <PortalCard
               icon={Shield}
+              emoji="🛡️"
               label="Personal Vault"
               title="Citizen Portal"
               route={ROUTES.AUTH.LOGIN}
               description="For individual citizens and families to manage biometric smart cards, tamper-proof document vaults, government welfare schemes, and fine-grained data consent."
-              colorClass="border-blue-500/25 hover:border-blue-500/50"
+              colorClass="border-blue-500/25 hover:border-blue-500/50 dark:border-blue-400/25 dark:hover:border-blue-400/50"
               glowClass="bg-blue-600"
+              iconContainerClass="bg-gradient-to-br from-blue-600 to-sky-500 shadow-blue-500/25"
+              badgeClass="bg-blue-500/10 text-blue-700 border-blue-500/25 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-400/30"
               btnClass="text-blue-600 dark:text-blue-400"
               delay={0}
             />
             <PortalCard
               icon={Building2}
+              emoji="🏢"
               label="Commercial B2B"
               title="Organization Gateway"
               route={ROUTES.ORGANIZATION.LOGIN}
               description="For banks, insurers, healthcare networks & enterprises. Request citizen data under DPDP Act 2023 consent, run Zero-Knowledge Proofs, and verify authentic records."
-              colorClass="border-emerald-500/25 hover:border-emerald-500/50"
+              colorClass="border-emerald-500/25 hover:border-emerald-500/50 dark:border-emerald-400/25 dark:hover:border-emerald-400/50"
               glowClass="bg-emerald-600"
+              iconContainerClass="bg-gradient-to-br from-emerald-600 to-teal-500 shadow-emerald-500/25"
+              badgeClass="bg-emerald-500/10 text-emerald-700 border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/30"
               btnClass="text-emerald-600 dark:text-emerald-400"
               delay={100}
             />
             <PortalCard
               icon={Landmark}
+              emoji="🏛️"
               label="Public Secretariat"
               title="Government Secretariat"
               route={ROUTES.GOVERNMENT.LOGIN}
               description="For authorized civil servants across 11 autonomous ministries & departments. Review verification queues, enforce departmental SLAs, and oversee statutory citizen dossiers."
-              colorClass="border-indigo-500/25 hover:border-indigo-500/50"
+              colorClass="border-indigo-500/25 hover:border-indigo-500/50 dark:border-indigo-400/25 dark:hover:border-indigo-400/50"
               glowClass="bg-indigo-600"
+              iconContainerClass="bg-gradient-to-br from-indigo-600 to-purple-500 shadow-indigo-500/25"
+              badgeClass="bg-indigo-500/10 text-indigo-700 border-indigo-500/25 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-400/30"
               btnClass="text-indigo-600 dark:text-indigo-400"
               delay={200}
             />
@@ -408,8 +354,8 @@ export function LandingPage() {
       </section>
 
       {/* ─── Feature Showcase ─── */}
-      <section className="py-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-3xl mx-auto mb-16 animate-fade-in-up">
+      <section className="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="text-center max-w-3xl mx-auto mb-12 animate-fade-in-up">
           <h2 className="font-display text-4xl sm:text-5xl font-black tracking-tight text-foreground text-balance mb-4">
             Engineered for{' '}
             <span className="gradient-text-primary">Everyday Civic Life</span>
@@ -419,7 +365,7 @@ export function LandingPage() {
           </p>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-5 items-stretch">
+        <div className="grid md:grid-cols-3 gap-6 items-stretch">
           <FeaturePill icon={Award}    title="Digital Credential Wallet"   color="text-blue-600 dark:text-blue-400"    description="Store verifiable digital credentials with cryptographic zero-knowledge proofs. Share only what is necessary."   delay={0}   />
           <FeaturePill icon={FileText} title="Intelligent Document Vault"  color="text-emerald-600 dark:text-emerald-400" description="Tamper-proof storage with automated expiry tracking, intelligent OCR metadata extraction, and renewal assistance." delay={60}  />
           <FeaturePill icon={Users}    title="Family & Delegated Authority" color="text-purple-600 dark:text-purple-400" description="Manage minor dependents and elder parents under explicit legal delegations. Apply for welfare on their behalf."   delay={120} />
@@ -430,9 +376,9 @@ export function LandingPage() {
       </section>
 
       {/* ─── How It Works ─── */}
-      <section className="py-24 bg-muted/20 border-y border-border/60">
+      <section className="py-20 bg-muted/20 border-y border-border/60">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-16 animate-fade-in-up">
+          <div className="text-center max-w-2xl mx-auto mb-12 animate-fade-in-up">
             <h2 className="font-display text-4xl font-black text-foreground text-balance mb-3">
               Three Steps to Complete Civic Sovereignty
             </h2>
@@ -464,100 +410,9 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* ─── Cloud Infrastructure & AWS Activate Credits Showcase ─── */}
-      <section className="py-20 bg-gradient-to-b from-card to-muted/30 border-y border-border/60 relative overflow-hidden">
-        <div className="absolute top-0 right-1/4 w-96 h-96 bg-amber-500/5 blur-3xl rounded-full pointer-events-none" />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-6 mb-12">
-            <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25 mb-3">
-                <Cloud className="w-3.5 h-3.5 text-amber-500" />
-                <span>AWS Activate Cloud Infrastructure Program</span>
-              </div>
-              <h2 className="font-display text-3xl sm:text-4xl font-black text-foreground tracking-tight">
-                Powered by <span className="text-amber-500">AWS Cloud Credits</span> & Global Edge
-              </h2>
-              <p className="text-sm text-muted-foreground mt-2 max-w-xl">
-                CiviqOne's sovereign data tier is backed by AWS Cloud Credits, providing national-scale reliability, 99.99% availability, and hardware-level encryption.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
-              <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-card border border-border/80 shadow-sm">
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-xs font-bold text-foreground">AWS AP-South-1 (Mumbai)</span>
-              </div>
-              <Button
-                onClick={() => setAwsModalOpen(true)}
-                variant="outline"
-                className="px-4 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-bold cursor-pointer transition-all shadow-sm flex items-center gap-2"
-              >
-                <Cloud className="w-3.5 h-3.5" />
-                Launch AWS Console
-              </Button>
-            </div>
-          </div>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {[
-              {
-                title: 'AWS CloudFront & Amplify',
-                role: 'Sub-50ms Global Edge CDN',
-                desc: 'Edge-cached across 30+ points of presence in India for instant, latency-free citizen access.',
-                icon: Globe2,
-                stat: '< 50ms Edge'
-              },
-              {
-                title: 'AWS App Runner & ECS',
-                role: 'High-Throughput Microservices',
-                desc: 'Auto-scaling Python FastAPI microservices managing dynamic traffic bursts during scheme rollouts.',
-                icon: Cpu,
-                stat: '99.99% Uptime'
-              },
-              {
-                title: 'AWS RDS PostgreSQL',
-                role: 'Multi-AZ Encrypted Storage',
-                desc: 'Zero-knowledge encrypted databases with automated continuous backups and failover protection.',
-                icon: Database,
-                stat: 'AES-256 Bit'
-              },
-              {
-                title: 'AWS KMS & Shield',
-                role: 'DDoS & Sovereign Protection',
-                desc: 'Hardware Security Modules (HSM) enforcing statutory data boundaries and anti-tamper audit logs.',
-                icon: ShieldCheck,
-                stat: 'ISO 27001'
-              },
-            ].map((infra, idx) => (
-              <div
-                key={idx}
-                className="p-6 rounded-2xl bg-card border border-border/70 hover:border-amber-500/40 hover:shadow-lg transition-all duration-300 group flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="h-10 w-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center group-hover:scale-110 transition-transform">
-                      <infra.icon className="w-5 h-5" />
-                    </div>
-                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-muted text-muted-foreground">
-                      {infra.stat}
-                    </span>
-                  </div>
-                  <h3 className="font-bold text-sm text-foreground mb-1">{infra.title}</h3>
-                  <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 mb-2">{infra.role}</p>
-                  <p className="text-xs text-muted-foreground leading-relaxed">{infra.desc}</p>
-                </div>
-                <div className="mt-4 pt-3 border-t border-border/40 flex items-center gap-1.5 text-[10px] text-muted-foreground font-medium">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                  <span>AWS Activate Verified</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* ─── FAQ ─── */}
-      <section className="py-24 max-w-4xl mx-auto px-4 sm:px-6">
-        <div className="text-center mb-14 animate-fade-in-up">
+      <section className="py-20 max-w-4xl mx-auto px-4 sm:px-6">
+        <div className="text-center mb-12 animate-fade-in-up">
           <h2 className="font-display text-4xl font-black text-foreground text-balance mb-2">
             Frequently Asked Questions
           </h2>
@@ -609,27 +464,27 @@ export function LandingPage() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[200px] bg-white/10 blur-3xl rounded-full" />
 
         <div className="relative max-w-4xl mx-auto px-4 sm:px-6 text-center">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-white/15 text-white/90 border border-white/20 mb-6">
-            <Star className="w-3.5 h-3.5 text-amber-300" />
-            Trusted by 1.4M+ citizens across India
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-white/15 text-white/95 border border-white/20 mb-6">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
+            Built on Self-Sovereign Digital Identity Standards
           </div>
 
           <h2 className="font-display text-4xl sm:text-5xl font-black text-white text-balance mb-4 tracking-tight">
             Ready to Take Command of Your Civic Life?
           </h2>
-          <p className="text-white/75 text-sm sm:text-base max-w-xl mx-auto leading-relaxed text-balance mb-10">
-            Join citizens using CiviqOne for streamlined, secure, and sovereign civic engagement. Your data. Your rights. Your control.
+          <p className="text-white/80 text-sm sm:text-base max-w-xl mx-auto leading-relaxed text-balance mb-9">
+            Use CiviqOne for streamlined, consent-first, and sovereign civic engagement. Your data. Your rights. Your control.
           </p>
 
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link to={ROUTES.AUTH.LOGIN}>
-              <Button size="lg" className="bg-white text-[hsl(232_84%_40%)] hover:bg-white/92 text-sm font-bold rounded-2xl px-8 shadow-xl">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5">
+            <Link to={ROUTES.AUTH.LOGIN} className="w-full sm:w-auto">
+              <Button size="lg" className="w-full sm:w-auto bg-white text-[hsl(232_84%_40%)] hover:bg-white/92 text-sm font-bold rounded-2xl px-8 h-12 shadow-xl">
                 <Fingerprint className="w-4 h-4" />
                 Enter Citizen Portal
               </Button>
             </Link>
-            <Link to={ROUTES.AUTH.REGISTER}>
-              <Button variant="outline" size="lg" className="border-white/30 text-white hover:bg-white/12 text-sm font-bold rounded-2xl px-8 bg-transparent">
+            <Link to={ROUTES.AUTH.REGISTER} className="w-full sm:w-auto">
+              <Button variant="outline" size="lg" className="w-full sm:w-auto border-white/30 text-white hover:bg-white/12 text-sm font-bold rounded-2xl px-8 h-12 bg-transparent">
                 Register New Identity
               </Button>
             </Link>
@@ -667,21 +522,10 @@ export function LandingPage() {
             <Link to={ROUTES.ADMIN.LOGIN} className="hover:text-foreground transition-colors font-medium">
               Admin
             </Link>
-            <button
-              onClick={() => setAwsModalOpen(true)}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/25 font-semibold text-[10.5px] cursor-pointer transition-all"
-              title="Open AWS Cloud Technology Console"
-            >
-              <Cloud className="w-3.5 h-3.5 text-amber-500" />
-              <span>Powered by <strong>AWS Cloud Credits</strong> (AWS Activate)</span>
-            </button>
             <span className="hidden sm:inline font-mono text-[11px] text-muted-foreground/60">Zero-Knowledge Sovereign Enclave</span>
           </div>
         </div>
       </footer>
-
-      {/* Global AWS Cloud Technology Console Modal */}
-      <AwsCloudConsoleModal open={awsModalOpen} onOpenChange={setAwsModalOpen} />
     </div>
   )
 }

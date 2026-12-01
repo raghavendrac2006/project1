@@ -25,7 +25,7 @@ To safeguard the sovereign identity network:
 - **No live API keys, private keys, database credentials, or production tokens may ever be committed to this repository.**
 - All sensitive variables must be defined in `.env` (which is excluded via `.gitignore`).
 - Use `.env.example` (frontend) and `backend/.env.example` (backend) for documenting non-sensitive configuration keys.
-- CI/CD pipelines use AWS Secrets Manager and GitHub Actions encrypted secrets for deployment credentials.
+- CI/CD pipelines use GitHub Actions encrypted secrets for deployment credentials.
 
 ---
 

@@ -4,7 +4,20 @@ import type {
   CivicApplication,
   GovernmentDepartment,
   GovernmentOfficial,
+  GovJurisdictionContext,
 } from '@/types'
+
+export function buildJurisdictionOfficerEmail(
+  department: GovernmentDepartment,
+  official?: GovernmentOfficial,
+  jurisdictionCode?: string
+): string {
+  if (!jurisdictionCode || jurisdictionCode === 'IN') {
+    return official?.email || `${department.code.toLowerCase()}@gov.in`
+  }
+  const slug = department.code.toLowerCase().split('-')[0].replace(/[^a-z0-9]/g, '')
+  return `${slug}.${jurisdictionCode.toLowerCase()}@gov.in`
+}
 
 export interface VerificationDossier {
   id: string
@@ -459,29 +472,120 @@ const ALL_DEPARTMENTAL_DOSSIERS: VerificationDossier[] = [
 
 export const governmentService = {
   async getSession(): Promise<GovSessionData | null> {
-    return civicStorage.getGovSession()
+    const session = civicStorage.getGovSession()
+    if (!session) return null
+
+    // Always sync with Super Admin's latest department directive
+    const depts = civicStorage.getGovDepartments()
+    const latestDept = depts.find((d) => d.id === session.department.id)
+    if (latestDept) {
+      if (latestDept.accessStatus === 'suspended') {
+        civicStorage.clearGovSession()
+        return null
+      }
+      return { ...session, department: latestDept }
+    }
+    return session
   },
 
-  async login(email: string): Promise<GovSessionData> {
+  async login(
+    email: string,
+    departmentId?: string,
+    passphrase?: string,
+    jurisdictionContext?: GovJurisdictionContext
+  ): Promise<GovSessionData> {
     await new Promise((resolve) => setTimeout(resolve, 200))
     const officials = civicStorage.getGovOfficials()
-    const official =
-      officials.find((o) => o.email.toLowerCase() === email.toLowerCase()) ||
-      officials[0]
     const depts = civicStorage.getGovDepartments()
-    const department =
-      depts.find((d) => d.id === official.departmentId) || depts[0]
 
-    const session: GovSessionData = { official, department }
+    let department: GovernmentDepartment | undefined
+    let official: GovernmentOfficial | undefined
+
+    if (departmentId) {
+      department = depts.find((d) => d.id === departmentId)
+      if (!department) {
+        throw new Error('Selected department desk not found.')
+      }
+      official = officials.find((o) => o.departmentId === department!.id)
+      const expectedJurisdictionEmail = buildJurisdictionOfficerEmail(
+        department,
+        official,
+        jurisdictionContext?.code
+      )
+      const entered = email.trim().toLowerCase()
+      const matchesNodal = official?.email.toLowerCase() === entered
+      const matchesJurisdiction = expectedJurisdictionEmail.toLowerCase() === entered
+      if (!matchesNodal && !matchesJurisdiction) {
+        throw new Error(
+          `Invalid officer email for ${jurisdictionContext?.code ? `${jurisdictionContext.code} · ` : ''}${department.code}. Only authorized department credentials may sign in.`
+        )
+      }
+    } else {
+      official =
+        officials.find((o) => o.email.toLowerCase() === email.trim().toLowerCase()) ||
+        officials[0]
+      department = depts.find((d) => d.id === official!.departmentId) || depts[0]
+    }
+
+    if (!official) {
+      official = {
+        id: `off_${department.id}`,
+        name: department.contactOfficer,
+        badgeId: `GOV-${department.code}-001`,
+        departmentId: department.id,
+        departmentName: department.name,
+        designation: department.officerDesignation,
+        role: 'COMMISSIONER',
+        avatar: '',
+        email: email.trim(),
+      }
+    }
+
+    // Enforce Super Admin access control silently
+    if (department.accessStatus === 'suspended') {
+      civicStorage.addAuditEvent({
+        workspace: 'government',
+        actor: official.name,
+        actorId: official.id,
+        role: official.role,
+        action: 'GOVERNMENT_LOGIN_BLOCKED',
+        resource: `${jurisdictionContext?.name || 'Central'} · ${department.name} (${department.code})`,
+        ipAddress: '10.20.1.5',
+        status: 'denied',
+      })
+      throw new Error(
+        `Access for ${department.name} (${department.code}) is currently suspended by central governance.`
+      )
+    }
+
+    // Validate department-specific access passphrase configured by Super Admin
+    const expectedCode = department.accessCode || 'GovSecure#2026'
+    if (passphrase !== undefined && passphrase.trim() !== expectedCode) {
+      throw new Error(`Invalid passphrase / access PIN for ${department.code}.`)
+    }
+
+    const resolvedOfficial: GovernmentOfficial = jurisdictionContext && jurisdictionContext.code !== 'IN'
+      ? {
+          ...official,
+          email: email.trim(),
+          designation: `${official.designation} (${jurisdictionContext.name})`,
+        }
+      : official
+
+    const session: GovSessionData = {
+      official: resolvedOfficial,
+      department,
+      jurisdictionContext,
+    }
     civicStorage.setGovSession(session)
 
     civicStorage.addAuditEvent({
       workspace: 'government',
-      actor: official.name,
-      actorId: official.id,
-      role: official.role,
+      actor: resolvedOfficial.name,
+      actorId: resolvedOfficial.id,
+      role: resolvedOfficial.role,
       action: 'GOVERNMENT_OFFICER_LOGIN',
-      resource: `${department.name} (${department.code}) Desk`,
+      resource: `${jurisdictionContext?.name || 'Central'} · ${department.name} (${department.code})`,
       ipAddress: '10.20.1.5',
       status: 'success',
     })
@@ -557,8 +661,11 @@ export const governmentService = {
   },
 
   async gazetteService(service: CivicService): Promise<void> {
-    const session = civicStorage.getGovSession()
+    const session = await this.getSession()
     const dept = session?.department
+    if (dept?.accessStatus === 'restricted' || dept?.permissions?.canGazetteServices === false) {
+      throw new Error('Scheme gazetting is disabled for this department by Super Admin directive.')
+    }
 
     const gazetted: CivicService = {
       ...service,
@@ -596,7 +703,7 @@ export const governmentService = {
    */
   async getApplications(): Promise<CivicApplication[]> {
     const session = civicStorage.getGovSession()
-    const allApps = civicStorage.getApplications()
+    const allApps = civicStorage.getAllCitizenApplications()
     if (!session?.department) return allApps
 
     const deptApps = allApps.filter((app) =>
@@ -607,20 +714,26 @@ export const governmentService = {
   },
 
   async endorseApplication(id: string, officerNotes: string): Promise<void> {
-    const session = civicStorage.getGovSession()
-    const apps = civicStorage.getApplications()
-    const app = apps.find((a) => a.id === id)
+    const session = await this.getSession()
+    const dept = session?.department
+    if (dept?.accessStatus === 'restricted' || dept?.permissions?.canEndorseApplications === false) {
+      throw new Error('Application endorsement is restricted for this department by Super Admin directive.')
+    }
+    const app = civicStorage.updateCitizenApplication(id, (existing) => ({
+      ...existing,
+      status: 'approved',
+      updatedAt: new Date().toISOString(),
+      timeline: [
+        {
+          title: `Statutory Approval Endorsed by ${session?.department.name ?? 'Government Officer'}`,
+          description: `Officer Seal Applied by ${session?.official.name ?? 'Commissioner'}. Notes: ${officerNotes}`,
+          timestamp: new Date().toISOString(),
+          status: 'completed',
+        },
+        ...existing.timeline,
+      ],
+    }))
     if (app) {
-      app.status = 'approved'
-      app.updatedAt = new Date().toISOString()
-      app.timeline.unshift({
-        title: `Statutory Approval Endorsed by ${session?.department.name ?? 'Government Officer'}`,
-        description: `Officer Seal Applied by ${session?.official.name ?? 'Commissioner'}. Notes: ${officerNotes}`,
-        timestamp: new Date().toISOString(),
-        status: 'completed',
-      })
-      civicStorage.saveApplications(apps)
-
       civicStorage.addAuditEvent({
         workspace: 'government',
         actor: session?.official.name ?? 'Government Commissioner',
@@ -638,6 +751,38 @@ export const governmentService = {
     }
   },
 
+  async raiseApplicationQuery(id: string, queryReason: string): Promise<void> {
+    const session = await this.getSession()
+    const app = civicStorage.updateCitizenApplication(id, (existing) => ({
+      ...existing,
+      status: 'action_required',
+      actionRequiredMessage: queryReason,
+      updatedAt: new Date().toISOString(),
+      timeline: [
+        {
+          title: `Department Query Raised by ${session?.department.name ?? 'Government Officer'}`,
+          description: queryReason,
+          timestamp: new Date().toISOString(),
+          status: 'action_required',
+        },
+        ...existing.timeline,
+      ],
+    }))
+    if (app) {
+      civicStorage.addAuditEvent({
+        workspace: 'government',
+        actor: session?.official.name ?? 'Government Officer',
+        actorId: session?.official.id ?? 'off_01',
+        role: session?.official.role ?? 'OFFICER',
+        action: 'GOVERNMENT_QUERY_DISPATCHED',
+        resource: `Application #${app.applicationNumber}`,
+        ipAddress: '10.20.1.5',
+        status: 'warning',
+        metadata: { queryReason },
+      })
+    }
+  },
+
   /**
    * Scoped exclusively to the officer's active department.
    */
@@ -646,13 +791,11 @@ export const governmentService = {
     if (!session?.department) return ALL_DEPARTMENTAL_DOSSIERS
 
     const deptCode = session.department.code.toUpperCase()
-    const filtered = ALL_DEPARTMENTAL_DOSSIERS.filter(
+    return ALL_DEPARTMENTAL_DOSSIERS.filter(
       (d) =>
         d.departmentCode.toUpperCase() === deptCode ||
         deptCode.includes(d.departmentCode.split('-')[0])
     )
-
-    return filtered.length > 0 ? filtered : ALL_DEPARTMENTAL_DOSSIERS.slice(0, 2)
   },
 
   async getReports() {
@@ -676,5 +819,62 @@ export const governmentService = {
       activeServicesCount: services.length,
       pendingVerificationsCount: dossiers.filter((d) => d.status === 'pending').length,
     }
+  },
+
+  async requestCitizenDataPermission(params: {
+    citizenId: string
+    citizenName: string
+    purpose: string
+    requestedFields?: ('fullName' | 'dateOfBirth' | 'phone' | 'email' | 'address' | 'nationalId' | 'drivingLicense')[]
+  }) {
+    const session = await this.getSession()
+    const dept = session?.department
+    const deptName = dept?.name || 'Government Department'
+    const deptId = dept?.id || 'dept_gov'
+
+    return civicStorage.createConsentRequest({
+      organizationId: deptId,
+      organizationName: session?.jurisdictionContext
+        ? `${deptName} (${session.jurisdictionContext.name})`
+        : deptName,
+      sourceType: 'government',
+      purpose: params.purpose,
+      requestedFields: params.requestedFields || ['fullName', 'nationalId', 'address'],
+      requestedDocuments: [],
+      durationDays: 15,
+      citizenId: params.citizenId,
+      citizenName: params.citizenName,
+    })
+  },
+
+  getCitizenPermissionStatus(citizenId: string): 'granted' | 'pending' | 'required' {
+    const session = civicStorage.getGovSession()
+    const deptId = session?.department.id
+    const account = civicStorage.findCitizenAccount(citizenId)
+    const targetCiviqId = account?.civiqId
+
+    const grants = civicStorage.getAccessGrants(targetCiviqId)
+    if (
+      grants.some(
+        (g) =>
+          (!deptId || g.organizationId === deptId) &&
+          (g.status === 'active' || g.status === 'expiring_soon')
+      )
+    ) {
+      return 'granted'
+    }
+
+    const reqs = civicStorage.getConsentRequests(targetCiviqId)
+    if (
+      reqs.some(
+        (r) =>
+          r.sourceType === 'government' &&
+          (!deptId || r.organizationId === deptId) &&
+          r.status === 'pending'
+      )
+    ) {
+      return 'pending'
+    }
+    return 'required'
   },
 }

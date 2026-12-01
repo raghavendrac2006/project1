@@ -181,15 +181,15 @@ export function ServicesPage() {
     try {
       const isSelf = selectedApplicantId === 'self'
       const targetMember = !isSelf ? familyMembers.find((m: FamilyMember) => m.id === selectedApplicantId) : null
-      const applicantName = targetMember ? (targetMember.fullName || targetMember.name || 'Applicant') : (user?.name || 'Rajesh Sharma')
+      const applicantName = targetMember ? (targetMember.fullName || targetMember.name || 'Applicant') : (user?.name || 'Citizen')
       const proxyPrefix = targetMember
         ? `[Proxy Submission on behalf of ${targetMember.fullName || targetMember.name} (${targetMember.relationship || targetMember.relation}) by citizen ${user?.name}]. `
         : ''
 
       const newApp = await applicationService.submitNewApplication(activeService.id, {
         applicantName,
-        contactPhone: user?.phone || '9845012345',
-        address: `${user?.city || 'Bengaluru'}, Karnataka`,
+        contactPhone: user?.phone || '',
+        address: [user?.city, user?.state].filter(Boolean).join(', ') || 'Registered Address',
         notes: `${proxyPrefix}${applicantNotes}`,
         declarationConsent: true,
       })
@@ -719,19 +719,19 @@ export function ServicesPage() {
                   <span className="text-[10px] text-muted-foreground uppercase font-mono">Applicant Name</span>
                   <p className="font-semibold text-foreground mt-0.5">
                     {selectedApplicantId === 'self'
-                      ? user?.name || 'Rajesh Sharma'
+                      ? user?.name || 'Citizen'
                       : familyMembers.find((m: FamilyMember) => m.id === selectedApplicantId)?.fullName}
                   </p>
                 </div>
                 <div>
                   <span className="text-[10px] text-muted-foreground uppercase font-mono">Verified Phone</span>
-                  <p className="font-semibold text-foreground mt-0.5">{user?.phone || '9845012345'}</p>
+                  <p className="font-semibold text-foreground mt-0.5">{user?.phone || 'On file'}</p>
                 </div>
                 <div>
                   <span className="text-[10px] text-muted-foreground uppercase font-mono">Civic ID Level</span>
-                  <p className="font-semibold text-emerald-600 flex items-center gap-1 mt-0.5">
+                  <p className="font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-0.5">
                     <ShieldCheck className="w-3 h-3" />
-                    Biometric Level 3 Sovereign
+                    {user?.verificationLevel || 'Verified CiviqID'}
                   </p>
                 </div>
                 <div>

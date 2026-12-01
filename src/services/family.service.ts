@@ -18,10 +18,11 @@ export const familyService = {
     await new Promise((resolve) => setTimeout(resolve, 300))
     const member = civicStorage.addFamilyMember(memberData)
 
+    const activeUser = civicStorage.getUser()
     civicStorage.addAuditEvent({
       workspace: 'citizen',
-      actor: 'Rajesh K. Sharma',
-      actorId: 'usr_civiqone_99182',
+      actor: activeUser?.name || 'Citizen',
+      actorId: activeUser?.nationalId || activeUser?.id || 'citizen',
       role: 'CITIZEN',
       action: 'ADDED_FAMILY_MEMBER',
       resource: `${member.fullName || member.name || 'Member'} (${member.relationship || member.relation || 'Relative'})`,
@@ -57,10 +58,11 @@ export const familyService = {
     )
     civicStorage.saveFamilyMembers(updated)
 
+    const activeUser = civicStorage.getUser()
     civicStorage.addAuditEvent({
       workspace: 'citizen',
-      actor: 'Rajesh K. Sharma',
-      actorId: 'usr_civiqone_99182',
+      actor: activeUser?.name || 'Citizen',
+      actorId: activeUser?.nationalId || activeUser?.id || 'citizen',
       role: 'CITIZEN',
       action: 'UPDATED_DELEGATED_AUTHORITY',
       resource: `${member.fullName} (${member.relationship})`,

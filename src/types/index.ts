@@ -15,6 +15,22 @@ export interface User {
   securityScore: number
 }
 
+export interface CitizenAccount {
+  id: string
+  civiqId: string
+  name: string
+  email: string
+  phone: string
+  password: string
+  nationalIdRef?: string
+  verificationMethod: 'mobile_otp' | 'email_otp' | 'password'
+  createdAt: string
+  verificationLevel: User['verificationLevel']
+  state?: string
+  city?: string
+  pincode?: string
+}
+
 export interface LinkedService {
   id: string
   name: string
@@ -323,6 +339,12 @@ export interface CivicNotification {
   createdAt: string
   actionUrl?: string
   actionLabel?: string
+  requiresPermission?: boolean
+  permissionStatus?: 'pending' | 'approved' | 'denied'
+  consentRequestId?: string
+  requesterType?: 'organization' | 'government'
+  requesterName?: string
+  requestedFields?: ConsentField[]
 }
 
 export interface CivicPayment {
@@ -509,6 +531,7 @@ export interface ConsentRequest {
   organizationId: string
   organizationName: string
   organizationLogo?: string
+  sourceType?: 'organization' | 'government'
   serviceId?: string
   serviceName?: string
   purpose: string
@@ -603,6 +626,15 @@ export interface OrganizationMember {
 }
 
 // Government Model
+export type DepartmentAccessStatus = 'active' | 'restricted' | 'suspended'
+
+export interface DepartmentPermissions {
+  canGazetteServices: boolean
+  canEndorseApplications: boolean
+  canVerifyBiometrics: boolean
+  canExportReports: boolean
+}
+
 export interface GovernmentDepartment {
   id: string
   name: string
@@ -619,6 +651,11 @@ export interface GovernmentDepartment {
   avgSlaDays?: number
   complianceRate?: number
   description?: string
+  accessStatus?: DepartmentAccessStatus
+  accessCode?: string
+  permissions?: DepartmentPermissions
+  adminDirectiveNote?: string
+  directedByAdminAt?: string
 }
 
 export interface GovernmentOfficial {
@@ -648,9 +685,18 @@ export interface OrgSessionData {
   organization: Organization
 }
 
+export interface GovJurisdictionContext {
+  level: 'Central' | 'State' | 'Union Territory'
+  code: string
+  name: string
+  portalName: string
+  capital: string
+}
+
 export interface GovSessionData {
   official: GovernmentOfficial
   department: GovernmentDepartment
+  jurisdictionContext?: GovJurisdictionContext
 }
 
 export interface AdminSessionData {

@@ -80,14 +80,14 @@ export function PrivacyConsentCenterPage() {
   // Bulk Revoke state
   const [selectedGrantIds, setSelectedGrantIds] = useState<Set<string>>(new Set())
 
-  // Global Field Lock state (stored locally)
+  // Global Field Lock state (isolated per logged-in citizen)
   const [globalFieldLocks, setGlobalFieldLocks] = useState<Record<string, boolean>>(() => {
-    try {
-      const saved = localStorage.getItem('civiqone_global_field_locks') || localStorage.getItem('civiqone_global_field_locks')
-      return saved ? JSON.parse(saved) : { income: true, nationalId: false, panNumber: false, drivingLicense: false }
-    } catch {
-      return { income: true, nationalId: false, panNumber: false, drivingLicense: false }
-    }
+    const lockedList = civicStorage.getGlobalFieldLocks()
+    const map: Record<string, boolean> = {}
+    lockedList.forEach((k) => {
+      map[k] = true
+    })
+    return map
   })
   const [showFieldLocks, setShowFieldLocks] = useState(false)
 
@@ -232,9 +232,10 @@ export function PrivacyConsentCenterPage() {
   const toggleGlobalLock = (fieldKey: string) => {
     setGlobalFieldLocks((prev) => {
       const next = { ...prev, [fieldKey]: !prev[fieldKey] }
-      try {
-        localStorage.setItem('civiqone_global_field_locks', JSON.stringify(next))
-      } catch {}
+      const lockedArray = Object.entries(next)
+        .filter(([, locked]) => locked)
+        .map(([k]) => k)
+      civicStorage.saveGlobalFieldLocks(lockedArray)
       toast({
         title: next[fieldKey] ? 'Field Globally Locked' : 'Field Unlocked',
         description: next[fieldKey]
@@ -347,7 +348,7 @@ export function PrivacyConsentCenterPage() {
             <div className="flex-1 max-w-md space-y-1.5">
               <div className="flex justify-between text-[11px]">
                 <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                  {protectedCount} Masked (`••••••••`)
+                  {protectedCount} Masked (••••••••)
                 </span>
                 <span className="font-semibold text-amber-600 dark:text-amber-400">
                   {exposedCount} Shared
@@ -454,7 +455,7 @@ export function PrivacyConsentCenterPage() {
             <div className="flex-1 space-y-1.5">
               <h3 className="text-sm font-bold tracking-tight">Emergency Privacy Lockdown Master Switch</h3>
               <p className="text-xs leading-relaxed opacity-90">
-                Triggering privacy lockdown will <strong>immediately revoke all active authorization tokens</strong> across all external verified organizations ({activeGrants.length} currently active). Their dashboards will instantly mask your records to protected placeholders (`••••••••`) via real-time WebSocket/BroadcastChannel.
+                Triggering privacy lockdown will <strong>immediately revoke all active authorization tokens</strong> across all external verified organizations ({activeGrants.length} currently active). Their dashboards will instantly mask your records to protected placeholders (••••••••) via live sync.
               </p>
               <div className="flex items-center gap-2 pt-2">
                 <Button
@@ -556,7 +557,7 @@ export function PrivacyConsentCenterPage() {
                         variant="ghost"
                         size="sm"
                         onClick={() => handleRevoke(grant.id, grant.organizationName)}
-                        className="h-7 px-2 text-[10px] text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/30"
+                        className="h-7 px-2 text-[10px] text-rose-600 dark:text-rose-400 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/30"
                       >
                         Sever
                       </Button>
@@ -577,7 +578,7 @@ export function PrivacyConsentCenterPage() {
                 <div className="p-4 rounded-xl border border-border bg-muted/30 space-y-2">
                   {activeGrants.length === 0 ? (
                     <p className="text-xs text-muted-foreground text-center py-4">
-                      All data attributes are masked (`••••••••`).
+                      All data attributes are masked (••••••••).
                     </p>
                   ) : (
                     Array.from(new Set(activeGrants.flatMap((g) => g.authorizedFields))).map((field) => (
@@ -603,9 +604,9 @@ export function PrivacyConsentCenterPage() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
         <div className="p-3.5 rounded-xl border border-border bg-card shadow-sm">
           <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Cumulative Grants</span>
-          <p className="text-lg font-black text-foreground font-display mt-0.5">{activeGrants.length + revokedGrants.length + 5}</p>
+          <p className="text-lg font-black text-foreground font-display mt-0.5">{activeGrants.length + revokedGrants.length}</p>
           <span className="text-[10px] text-emerald-500 font-medium flex items-center gap-1 mt-0.5">
-            <TrendingUp className="w-3 h-3" /> +2 this month
+            <TrendingUp className="w-3 h-3" /> {activeGrants.length} currently active
           </span>
         </div>
         <div className="p-3.5 rounded-xl border border-border bg-card shadow-sm">
@@ -711,7 +712,16 @@ export function PrivacyConsentCenterPage() {
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
                             <h3 className="text-base font-bold text-foreground">{req.organizationName}</h3>
-                            <Badge variant="secondary" className="text-[10px] px-2 py-0.5">Verified Organization</Badge>
+                            <Badge
+                              variant={req.sourceType === 'government' ? 'outline' : 'secondary'}
+                              className={`text-[10px] px-2 py-0.5 ${
+                                req.sourceType === 'government'
+                                  ? 'border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400'
+                                  : ''
+                              }`}
+                            >
+                              {req.sourceType === 'government' ? 'Government Department' : 'Verified Organization'}
+                            </Badge>
                             {/* Inline Org Trust Score Badge */}
                             <Badge variant="outline" className="text-[10px] px-2 py-0.5 border-emerald-500/30 bg-emerald-500/10 text-emerald-600 gap-1">
                               <ShieldCheck className="w-3 h-3" />
@@ -812,7 +822,7 @@ export function PrivacyConsentCenterPage() {
                           variant="outline"
                           size="sm"
                           onClick={() => handleDeny(req.id, req.organizationName)}
-                          className="flex-1 sm:flex-none text-xs text-rose-600 border-rose-200 hover:bg-rose-50 dark:hover:bg-rose-950/20"
+                          className="flex-1 sm:flex-none text-xs text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-500/30 hover:bg-rose-50 dark:hover:bg-rose-950/20"
                         >
                           <XCircle className="w-3.5 h-3.5 mr-1.5" />
                           Deny All
@@ -929,7 +939,7 @@ export function PrivacyConsentCenterPage() {
                           variant="outline"
                           size="sm"
                           onClick={() => handleRevoke(grant.id, grant.organizationName)}
-                          className="text-xs text-rose-600 border-rose-200 hover:bg-rose-50 dark:hover:bg-rose-950/20"
+                          className="text-xs text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-500/30 hover:bg-rose-50 dark:hover:bg-rose-950/20"
                         >
                           <XCircle className="w-3.5 h-3.5 mr-1" />
                           Revoke Access
@@ -1002,7 +1012,7 @@ export function PrivacyConsentCenterPage() {
                       variant="outline"
                       size="sm"
                       onClick={() => handleRevoke(grant.id, grant.organizationName)}
-                      className="text-xs text-rose-600 border-rose-200 hover:bg-rose-50"
+                      className="text-xs text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-500/30 hover:bg-rose-50 dark:hover:bg-rose-950/20"
                     >
                       Revoke Now
                     </Button>

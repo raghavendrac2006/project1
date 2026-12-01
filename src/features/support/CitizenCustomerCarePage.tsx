@@ -29,6 +29,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Card } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { useLanguage, useToast, useSpeechRecognition } from '@/hooks'
+import { civicStorage } from '@/services/storage'
 import { supportService, type SupportMetrics, type NewGrievancePayload } from '@/services/support.service'
 import { cn } from '@/lib/utils'
 import type {
@@ -62,8 +63,8 @@ export function CitizenCustomerCarePage() {
   const [liveInput, setLiveInput] = useState('')
   const [isSendingLive, setIsSendingLive] = useState(false)
 
-  // Callback modal / state
-  const [callbackPhone, setCallbackPhone] = useState('9845012345')
+  // Callback modal / state (defaults to logged-in citizen's phone)
+  const [callbackPhone, setCallbackPhone] = useState(() => civicStorage.getUser()?.phone || '')
   const [callbackTime, setCallbackTime] = useState('Within 15 Minutes (Immediate)')
   const [isSchedulingCallback, setIsSchedulingCallback] = useState(false)
 
@@ -408,8 +409,8 @@ export function CitizenCustomerCarePage() {
                           t.status === 'resolved'
                             ? 'verified'
                             : t.status === 'investigating'
-                            ? 'warning'
-                            : 'pending'
+                              ? 'warning'
+                              : 'pending'
                         }
                         size="sm"
                       >
@@ -448,8 +449,8 @@ export function CitizenCustomerCarePage() {
                           selectedTicket.status === 'resolved'
                             ? 'verified'
                             : selectedTicket.status === 'investigating'
-                            ? 'warning'
-                            : 'attention'
+                              ? 'warning'
+                              : 'attention'
                         }
                       >
                         {selectedTicket.status.replace('_', ' ').toUpperCase()}
@@ -542,8 +543,8 @@ export function CitizenCustomerCarePage() {
                               event.status === 'completed'
                                 ? 'bg-emerald-500'
                                 : event.status === 'current'
-                                ? 'bg-amber-500 animate-pulse'
-                                : 'bg-muted-foreground'
+                                  ? 'bg-amber-500 animate-pulse'
+                                  : 'bg-muted-foreground'
                             )}
                           >
                             {idx + 1}
@@ -768,27 +769,35 @@ export function CitizenCustomerCarePage() {
               {/* Attach Document from Vault */}
               <div className="space-y-2">
                 <label className="text-xs font-bold text-foreground">Attach Linked Citizen Document / Proof:</label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                  {[
-                    'Driving License Address Proof Document',
-                    'BBMP Property Tax SAS Challan Receipt',
-                    'Aadhaar e-KYC Verification XML Export',
-                  ].map((doc, idx) => (
-                    <div
-                      key={idx}
-                      onClick={() => setSelectedAttachment(doc)}
-                      className={cn(
-                        'p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between',
-                        selectedAttachment === doc
-                          ? 'border-primary bg-primary/10 text-primary font-semibold'
-                          : 'border-border bg-card text-muted-foreground hover:text-foreground'
-                      )}
-                    >
-                      <span className="truncate pr-2">{doc}</span>
-                      {selectedAttachment === doc && <Check className="w-4 h-4 shrink-0" />}
+                {(() => {
+                  const vaultDocs = civicStorage.getDocuments()
+                  if (vaultDocs.length === 0) {
+                    return (
+                      <div className="p-3 rounded-xl border border-dashed border-border text-xs text-muted-foreground bg-muted/20">
+                        No documents saved in your vault yet. You can still submit your complaint and upload supporting proof later.
+                      </div>
+                    )
+                  }
+                  return (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                      {vaultDocs.slice(0, 6).map((doc) => (
+                        <div
+                          key={doc.id}
+                          onClick={() => setSelectedAttachment(doc.title)}
+                          className={cn(
+                            'p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between gap-2',
+                            selectedAttachment === doc.title
+                              ? 'border-primary bg-primary/10 text-primary font-semibold'
+                              : 'border-border bg-card text-muted-foreground hover:text-foreground'
+                          )}
+                        >
+                          <span className="truncate pr-2">{doc.title}</span>
+                          {selectedAttachment === doc.title && <Check className="w-4 h-4 shrink-0" />}
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
+                  )
+                })()}
               </div>
 
               <div className="pt-2 flex items-center justify-between">

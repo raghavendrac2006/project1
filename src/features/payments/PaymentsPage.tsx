@@ -59,14 +59,6 @@ export function PaymentsPage() {
       }
     })
 
-    // If all are 0, supply sensible realistic baselines for presentation
-    if (Object.values(categories).every((v) => v === 0)) {
-      categories['Property & Municipal Taxes'] = 14200
-      categories['Civic Utilities & Water'] = 4850
-      categories['Licensing & Registrations'] = 1500
-      categories['Statutory Stamp Duty'] = 8200
-    }
-
     const maxVal = Math.max(...Object.values(categories))
     return Object.entries(categories).map(([label, amount]) => ({
       label,
@@ -75,14 +67,27 @@ export function PaymentsPage() {
     }))
   }, [paidPayments])
 
-  // Upcoming renewal calendar dues
+  // Upcoming renewal calendar dues from live pending/overdue payments
   const upcomingDuesCalendar = useMemo(() => {
-    return [
-      { id: 'due_1', title: 'Q3 Municipal Property Tax (BBMP)', date: '2026-10-15', amount: 4800, daysLeft: 28, dept: 'BBMP Revenue' },
-      { id: 'due_2', title: 'Commercial Trade License Renewal', date: '2026-11-01', amount: 2500, daysLeft: 45, dept: 'Dept of Commerce' },
-      { id: 'due_3', title: 'BWSSB Statutory Water Tariff', date: '2026-11-20', amount: 950, daysLeft: 64, dept: 'Water Supply Board' },
-    ]
-  }, [])
+    return payments
+      .filter((p) => p.status === 'pending' || p.status === 'overdue')
+      .map((p) => {
+        const diffDays = Math.max(0, Math.ceil((new Date(p.dueDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+        return {
+          id: p.id,
+          title: p.title,
+          date: p.dueDate,
+          amount: p.amount,
+          daysLeft: Number.isFinite(diffDays) ? diffDays : 0,
+          dept: p.department,
+        }
+      })
+  }, [payments])
+
+  const currentCitizen = useMemo(() => civicStorage.getUser(), [])
+  const currentIdentity = useMemo(() => civicStorage.getIdentity(), [])
+  const payerName = currentCitizen?.name || currentIdentity?.fullName || 'Citizen'
+  const payerIdMasked = currentIdentity?.maskedNationalId || currentCitizen?.nationalId || 'Verified CiviqID'
 
   const handlePay = async () => {
     if (!activePayment) return
@@ -106,8 +111,12 @@ export function PaymentsPage() {
   }
 
   const handleDownloadReceipt = async (p: CivicPayment) => {
-    toast.info('Generating Challan', 'Assembling cryptographic signatures & printable PDF...')
-    await generateAndPrintReceipt(p)
+    toast.info('Generating Receipt', 'Preparing printable PDF receipt...')
+    await generateAndPrintReceipt({
+      ...p,
+      payerName,
+      payerIdMasked,
+    })
   }
 
   return (
@@ -275,7 +284,13 @@ export function PaymentsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
-                {paidPayments.map((p) => (
+                {paidPayments.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-xs text-muted-foreground">
+                      No settled payments recorded yet. Paid bills and receipts will appear here.
+                    </td>
+                  </tr>
+                ) : paidPayments.map((p) => (
                   <tr key={p.id} className="hover:bg-muted/40 transition-colors">
                     <td className="py-3.5 px-4 font-mono font-bold text-primary">
                       {p.receiptNumber}
@@ -438,7 +453,7 @@ export function PaymentsPage() {
               <div className="grid grid-cols-2 gap-3 py-1">
                 <div>
                   <span className="text-muted-foreground">Payer:</span>
-                  <p className="font-semibold text-foreground">Rajesh K. Sharma (Aadhaar: •••• 4912)</p>
+                  <p className="font-semibold text-foreground">{payerName} ({payerIdMasked})</p>
                 </div>
                 <div>
                   <span className="text-muted-foreground">Department:</span>

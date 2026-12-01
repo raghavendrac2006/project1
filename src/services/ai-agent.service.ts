@@ -360,46 +360,359 @@ const INTENT_KEYWORDS: Record<AgentIntent, string[]> = {
   GENERAL_CIVIC_HELP: ['help', 'hello', 'hi', 'namaste', 'guide', 'info', 'menu'],
 }
 
+const containsKeyword = (text: string, keyword: string): boolean => {
+  const k = keyword.trim().toLowerCase()
+  if (!k) return false
+  // Use word boundaries for short ASCII tokens so "hi" or "id" never match inside unrelated words
+  if (/^[a-z0-9\s-]{1,4}$/.test(k)) {
+    const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'i').test(text)
+  }
+  return text.includes(k)
+}
+
 export const aiAgentService = {
   detectIntent(userText: string): { intent: AgentIntent; confidence: number } {
     const text = userText.toLowerCase().trim()
 
     // 1. Check for Tough Disputes first
-    if (INTENT_KEYWORDS.TOUGH_AADHAAR_PAN_MISMATCH.some((k) => text.includes(k))) return { intent: 'TOUGH_AADHAAR_PAN_MISMATCH', confidence: 0.98 }
-    if (INTENT_KEYWORDS.TOUGH_MUTATION_OBJECTION.some((k) => text.includes(k))) return { intent: 'TOUGH_MUTATION_OBJECTION', confidence: 0.98 }
-    if (INTENT_KEYWORDS.TOUGH_RTO_SCRUTINY_REJECTION.some((k) => text.includes(k))) return { intent: 'TOUGH_RTO_SCRUTINY_REJECTION', confidence: 0.97 }
-    if (INTENT_KEYWORDS.TOUGH_SOLAR_NET_METERING_DELAY.some((k) => text.includes(k))) return { intent: 'TOUGH_SOLAR_NET_METERING_DELAY', confidence: 0.96 }
-    if (INTENT_KEYWORDS.TOUGH_WATER_TARIFF_SURGE.some((k) => text.includes(k))) return { intent: 'TOUGH_WATER_TARIFF_SURGE', confidence: 0.95 }
-    if (INTENT_KEYWORDS.TOUGH_PENSION_BIOMETRIC_FAILURE.some((k) => text.includes(k))) return { intent: 'TOUGH_PENSION_BIOMETRIC_FAILURE', confidence: 0.97 }
+    if (INTENT_KEYWORDS.TOUGH_AADHAAR_PAN_MISMATCH.some((k) => containsKeyword(text, k))) return { intent: 'TOUGH_AADHAAR_PAN_MISMATCH', confidence: 0.98 }
+    if (INTENT_KEYWORDS.TOUGH_MUTATION_OBJECTION.some((k) => containsKeyword(text, k))) return { intent: 'TOUGH_MUTATION_OBJECTION', confidence: 0.98 }
+    if (INTENT_KEYWORDS.TOUGH_RTO_SCRUTINY_REJECTION.some((k) => containsKeyword(text, k))) return { intent: 'TOUGH_RTO_SCRUTINY_REJECTION', confidence: 0.97 }
+    if (INTENT_KEYWORDS.TOUGH_SOLAR_NET_METERING_DELAY.some((k) => containsKeyword(text, k))) return { intent: 'TOUGH_SOLAR_NET_METERING_DELAY', confidence: 0.96 }
+    if (INTENT_KEYWORDS.TOUGH_WATER_TARIFF_SURGE.some((k) => containsKeyword(text, k))) return { intent: 'TOUGH_WATER_TARIFF_SURGE', confidence: 0.95 }
+    if (INTENT_KEYWORDS.TOUGH_PENSION_BIOMETRIC_FAILURE.some((k) => containsKeyword(text, k))) return { intent: 'TOUGH_PENSION_BIOMETRIC_FAILURE', confidence: 0.97 }
 
     // 2. Human escalation request
-    if (INTENT_KEYWORDS.HUMAN_OFFICER_ESCALATION.some((k) => text.includes(k))) return { intent: 'HUMAN_OFFICER_ESCALATION', confidence: 0.99 }
+    if (INTENT_KEYWORDS.HUMAN_OFFICER_ESCALATION.some((k) => containsKeyword(text, k))) return { intent: 'HUMAN_OFFICER_ESCALATION', confidence: 0.99 }
 
-    // 3. High-Accuracy Daily Civic Services
-    if (INTENT_KEYWORDS.AADHAAR_MOBILE_UPDATE.some((k) => text.includes(k))) return { intent: 'AADHAAR_MOBILE_UPDATE', confidence: 0.96 }
-    if (INTENT_KEYWORDS.RATION_CARD_SERVICE.some((k) => text.includes(k))) return { intent: 'RATION_CARD_SERVICE', confidence: 0.96 }
-    if (INTENT_KEYWORDS.CASTE_INCOME_CERTIFICATE.some((k) => text.includes(k))) return { intent: 'CASTE_INCOME_CERTIFICATE', confidence: 0.95 }
-    if (INTENT_KEYWORDS.BIRTH_DEATH_REGISTRATION.some((k) => text.includes(k))) return { intent: 'BIRTH_DEATH_REGISTRATION', confidence: 0.95 }
-    if (INTENT_KEYWORDS.MARRIAGE_REGISTRATION.some((k) => text.includes(k))) return { intent: 'MARRIAGE_REGISTRATION', confidence: 0.95 }
-    if (INTENT_KEYWORDS.AYUSHMAN_BHARAT_PMJAY.some((k) => text.includes(k))) return { intent: 'AYUSHMAN_BHARAT_PMJAY', confidence: 0.96 }
-    if (INTENT_KEYWORDS.VOTER_ID_EPIC.some((k) => text.includes(k))) return { intent: 'VOTER_ID_EPIC', confidence: 0.95 }
-    if (INTENT_KEYWORDS.PASSPORT_POLICE_VERIFICATION.some((k) => text.includes(k))) return { intent: 'PASSPORT_POLICE_VERIFICATION', confidence: 0.95 }
-    if (INTENT_KEYWORDS.RTI_APPLICATION.some((k) => text.includes(k))) return { intent: 'RTI_APPLICATION', confidence: 0.95 }
-    if (INTENT_KEYWORDS.LEARNER_LICENSE_TEST.some((k) => text.includes(k))) return { intent: 'LEARNER_LICENSE_TEST', confidence: 0.94 }
-    if (INTENT_KEYWORDS.EPFO_PF_CLAIM.some((k) => text.includes(k))) return { intent: 'EPFO_PF_CLAIM', confidence: 0.94 }
+    // 3. Personal account & tracking queries before generic service guides
+    if (
+      INTENT_KEYWORDS.APPLICATION_STATUS.some((k) => containsKeyword(text, k)) ||
+      /\b(my applications?|track|application status|where is my)\b/i.test(text)
+    ) {
+      return { intent: 'APPLICATION_STATUS', confidence: 0.95 }
+    }
 
-    // 4. Basic Inquiries (Hours, Fees, Downloads)
-    if (INTENT_KEYWORDS.BASIC_OFFICE_HOURS_FEES.some((k) => text.includes(k))) return { intent: 'BASIC_OFFICE_HOURS_FEES', confidence: 0.94 }
-    if (INTENT_KEYWORDS.BASIC_DOWNLOAD_NAV.some((k) => text.includes(k))) return { intent: 'BASIC_DOWNLOAD_NAV', confidence: 0.93 }
+    // 4. High-Accuracy Daily Civic Services
+    if (INTENT_KEYWORDS.AADHAAR_MOBILE_UPDATE.some((k) => containsKeyword(text, k))) return { intent: 'AADHAAR_MOBILE_UPDATE', confidence: 0.96 }
+    if (INTENT_KEYWORDS.RATION_CARD_SERVICE.some((k) => containsKeyword(text, k))) return { intent: 'RATION_CARD_SERVICE', confidence: 0.96 }
+    if (INTENT_KEYWORDS.CASTE_INCOME_CERTIFICATE.some((k) => containsKeyword(text, k))) return { intent: 'CASTE_INCOME_CERTIFICATE', confidence: 0.95 }
+    if (INTENT_KEYWORDS.BIRTH_DEATH_REGISTRATION.some((k) => containsKeyword(text, k))) return { intent: 'BIRTH_DEATH_REGISTRATION', confidence: 0.95 }
+    if (INTENT_KEYWORDS.MARRIAGE_REGISTRATION.some((k) => containsKeyword(text, k))) return { intent: 'MARRIAGE_REGISTRATION', confidence: 0.95 }
+    if (INTENT_KEYWORDS.AYUSHMAN_BHARAT_PMJAY.some((k) => containsKeyword(text, k))) return { intent: 'AYUSHMAN_BHARAT_PMJAY', confidence: 0.96 }
+    if (INTENT_KEYWORDS.VOTER_ID_EPIC.some((k) => containsKeyword(text, k))) return { intent: 'VOTER_ID_EPIC', confidence: 0.95 }
+    if (INTENT_KEYWORDS.PASSPORT_POLICE_VERIFICATION.some((k) => containsKeyword(text, k))) return { intent: 'PASSPORT_POLICE_VERIFICATION', confidence: 0.95 }
+    if (INTENT_KEYWORDS.RTI_APPLICATION.some((k) => containsKeyword(text, k))) return { intent: 'RTI_APPLICATION', confidence: 0.95 }
+    if (INTENT_KEYWORDS.LEARNER_LICENSE_TEST.some((k) => containsKeyword(text, k))) return { intent: 'LEARNER_LICENSE_TEST', confidence: 0.94 }
+    if (INTENT_KEYWORDS.EPFO_PF_CLAIM.some((k) => containsKeyword(text, k))) return { intent: 'EPFO_PF_CLAIM', confidence: 0.94 }
 
-    // 5. Standard Intent Workflows
-    if (INTENT_KEYWORDS.GRIEVANCE_LODGE.some((k) => text.includes(k))) return { intent: 'GRIEVANCE_LODGE', confidence: 0.94 }
-    if (INTENT_KEYWORDS.APPLICATION_STATUS.some((k) => text.includes(k))) return { intent: 'APPLICATION_STATUS', confidence: 0.95 }
-    if (INTENT_KEYWORDS.PAYMENT_DUE.some((k) => text.includes(k))) return { intent: 'PAYMENT_DUE', confidence: 0.92 }
-    if (INTENT_KEYWORDS.DOCUMENT_VAULT.some((k) => text.includes(k))) return { intent: 'DOCUMENT_VAULT', confidence: 0.90 }
-    if (INTENT_KEYWORDS.SERVICE_INQUIRY.some((k) => text.includes(k))) return { intent: 'SERVICE_INQUIRY', confidence: 0.88 }
+    // 5. Basic Inquiries (Hours, Fees, Downloads)
+    if (INTENT_KEYWORDS.BASIC_OFFICE_HOURS_FEES.some((k) => containsKeyword(text, k))) return { intent: 'BASIC_OFFICE_HOURS_FEES', confidence: 0.94 }
+    if (INTENT_KEYWORDS.BASIC_DOWNLOAD_NAV.some((k) => containsKeyword(text, k))) return { intent: 'BASIC_DOWNLOAD_NAV', confidence: 0.93 }
+
+    // 6. Standard Intent Workflows
+    if (INTENT_KEYWORDS.GRIEVANCE_LODGE.some((k) => containsKeyword(text, k))) return { intent: 'GRIEVANCE_LODGE', confidence: 0.94 }
+    if (INTENT_KEYWORDS.PAYMENT_DUE.some((k) => containsKeyword(text, k))) return { intent: 'PAYMENT_DUE', confidence: 0.92 }
+    if (INTENT_KEYWORDS.DOCUMENT_VAULT.some((k) => containsKeyword(text, k))) return { intent: 'DOCUMENT_VAULT', confidence: 0.90 }
+    if (INTENT_KEYWORDS.SERVICE_INQUIRY.some((k) => containsKeyword(text, k))) return { intent: 'SERVICE_INQUIRY', confidence: 0.88 }
 
     return { intent: 'GENERAL_CIVIC_HELP', confidence: 0.70 }
+  },
+
+  buildLiveCitizenResponse(
+    userText: string,
+    lang: SupportedLanguage,
+    detectedIntent: AgentIntent,
+    nowTime: string
+  ): AssistantMessage | null {
+    const text = userText.toLowerCase().trim()
+    const user = civicStorage.getUser()
+    const identity = civicStorage.getIdentity()
+    const apps = civicStorage.getApplications()
+    const docs = civicStorage.getDocuments()
+    const consentRequests = civicStorage.getConsentRequests()
+    const accessGrants = civicStorage.getAccessGrants()
+    const actions = civicStorage.getActions()
+    const notifications = civicStorage.getNotifications()
+    const family = civicStorage.getFamilyMembers()
+    const payments = civicStorage.getPayments()
+    const services = civicStorage.getServices()
+
+    const pendingConsents = consentRequests.filter((r) => r.status === 'pending')
+    const activeGrants = accessGrants.filter((g) => g.status === 'active' || g.status === 'expiring_soon')
+    const pendingActions = actions.filter((a) => !a.isCompleted)
+    const pendingPayments = payments.filter((p) => p.status === 'pending' || p.status === 'overdue')
+    const expiringDocs = docs.filter((d) => d.verificationStatus === 'expiring_soon' || d.verificationStatus === 'expired')
+    const activeApps = apps.filter((a) => a.status !== 'completed' && a.status !== 'approved' && a.status !== 'rejected')
+
+    const citizenName = user?.name || identity?.fullName || 'Citizen'
+    const civiqId = identity?.nationalId || user?.nationalId || 'Not assigned'
+    const shieldedCount = Math.max(0, 11 - Math.min(11, activeGrants.length * 2))
+    const computedPrivacyPct = Math.round((shieldedCount / 11) * 100)
+
+    const makeReply = (
+      content: string,
+      suggestedActions: AssistantAction[] = [],
+      cardType?: AssistantMessage['cardType'],
+      cardData?: Record<string, any>
+    ): AssistantMessage => ({
+      id: `msg-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      sender: 'assistant',
+      content,
+      timestamp: nowTime,
+      language: lang,
+      cardType,
+      cardData,
+      suggestedActions,
+    })
+
+    // A. Privacy, Consent & Data Access Permissions
+    if (/\b(permission|permissions|consent|privacy|who has access|who can see|who viewed|data sharing|revoke|approve request|access request|lockdown|privacy score)\b/i.test(text)) {
+      const pendingLines = pendingConsents.length > 0
+        ? pendingConsents
+          .slice(0, 4)
+          .map((req) => `• **${req.organizationName}** (${req.sourceType === 'government' ? 'Govt Dept' : 'Organization'}) asks for: ${req.requestedFields.join(', ')} — Purpose: "${req.purpose}"`)
+          .join('\n')
+        : '• No pending permission requests right now.'
+
+      const grantLines = activeGrants.length > 0
+        ? activeGrants
+          .slice(0, 4)
+          .map((g) => `• **${g.organizationName}** — Active until ${g.expiresAt} (${g.authorizedFields.length} fields shared)`)
+          .join('\n')
+        : '• No external organization currently has active access to your data.'
+
+      return makeReply(
+        `🛡️ **Your Privacy & Data Permissions Summary (${citizenName})**\n\n• **Privacy Protection Score:** ${computedPrivacyPct}%\n• **Pending Approval Requests:** ${pendingConsents.length}\n• **Currently Active Data Shares:** ${activeGrants.length}\n\n📋 **Waiting for Your Permission:**\n${pendingLines}\n\n🔓 **Who Currently Has Access:**\n${grantLines}\n\n💡 Nothing is shared automatically — organizations and government departments must get your approval first.`,
+        [
+          { label: pendingConsents.length > 0 ? `Review ${pendingConsents.length} Pending Request(s)` : 'Open Privacy & Permissions', action: 'navigate', targetUrl: '/app/privacy' },
+          { label: 'View Permission Alerts', action: 'navigate', targetUrl: '/app/notifications' },
+        ]
+      )
+    }
+
+    // B. Digital Identity / CiviqID / Profile Info
+    if (/\b(civiqid|civiq id|digital id|my id|identity card|verification level|who am i|my profile|logged in as)\b/i.test(text)) {
+      return makeReply(
+        `🪪 **Your Digital Citizen Identity**\n\n• **Name:** ${citizenName}\n• **CiviqID:** **${civiqId}**\n• **Verification Status:** ${user?.verificationLevel || identity?.status || 'Verified'}\n• **Registered Mobile:** ${user?.phone || 'On file'}\n• **Registered Email:** ${user?.email || 'On file'}\n\n💡 You can show your QR Digital ID anytime at government or bank counters instead of carrying paper photocopies.`,
+        [
+          { label: 'Open My Digital ID', action: 'navigate', targetUrl: '/app/identity' },
+          { label: 'Account Settings', action: 'navigate', targetUrl: '/app/profile' },
+        ]
+      )
+    }
+
+    // C. Pending Actions / Daily Tasks / Notifications
+    if (/\b(pending action|action center|what should i do|to do|todo|my tasks|notifications?|unread alerts?|alerts?)\b/i.test(text)) {
+      const unreadNotifs = notifications.filter((n) => !n.isRead)
+      const pendingPermissionNotifs = unreadNotifs.filter((n) => n.requiresPermission && n.permissionStatus === 'pending')
+      const actionLines = pendingActions.length > 0
+        ? pendingActions
+          .slice(0, 4)
+          .map((a) => `• **${a.title}** (${a.urgency.toUpperCase()}) — ${a.description}`)
+          .join('\n')
+        : '• No urgent tasks waiting in your Action Center.'
+
+      return makeReply(
+        `⚡ **Your Daily Action Summary (${citizenName})**\n\n• **Pending Tasks:** ${pendingActions.length}\n• **Pending Permission Requests:** ${pendingConsents.length + pendingPermissionNotifs.length}\n• **Unread Alerts:** ${unreadNotifs.length}\n\n📌 **Top Items:**\n${actionLines}`,
+        [
+          { label: 'Open Action Center', action: 'navigate', targetUrl: '/app/actions' },
+          { label: 'View Notifications', action: 'navigate', targetUrl: '/app/notifications' },
+        ]
+      )
+    }
+
+    // D. Family & Dependents
+    if (/\b(family|dependent|dependents|spouse|child|children|parent|guardian|delegation)\b/i.test(text)) {
+      const memberLines = family.length > 0
+        ? family
+          .map((m) => `• **${m.fullName || m.name}** (${m.relationship || m.relation}) — Delegation: ${m.delegationStatus.replace('_', ' ')}`)
+          .join('\n')
+        : '• You have not linked any family members yet.'
+
+      return makeReply(
+        `👨‍👩‍👧 **Family & Dependents (${family.length} Linked)**\n\n${memberLines}\n\n💡 You can link parents, spouse, or children in Family Hub to help manage their documents and service applications.`,
+        [
+          { label: 'Open Family Hub', action: 'navigate', targetUrl: '/app/family' },
+          { label: 'Manage Family Delegation', action: 'navigate', targetUrl: '/app/family/delegation' },
+        ]
+      )
+    }
+
+    // E. Live Application Status (replaces hardcoded Rajesh/KA-RTO mock!)
+    if (detectedIntent === 'APPLICATION_STATUS') {
+      if (apps.length === 0) {
+        return makeReply(
+          `📂 **My Applications (${citizenName})**\n\nYou don't have any submitted applications yet.\n\n🚀 You can browse government or organization services (such as Aadhaar updates, PAN card, driving license, caste/income certificates, or solar subsidies) and apply in a few clicks.`,
+          [
+            { label: 'Browse All Services', action: 'navigate', targetUrl: '/app/services' },
+            { label: 'View Applications Page', action: 'navigate', targetUrl: '/app/applications' },
+          ]
+        )
+      }
+
+      // Match specific keyword or application number if mentioned
+      const matchedApp =
+        apps.find((a) => {
+          const blob = `${a.applicationNumber} ${a.serviceName} ${a.department}`.toLowerCase()
+          const words = text.split(/\s+/).filter((w) => w.length >= 3 && !['my', 'the', 'for', 'status', 'track', 'check', 'application'].includes(w))
+          return words.some((w) => blob.includes(w))
+        }) ||
+        apps.find((a) => a.status === 'action_required') ||
+        apps[0]
+
+      const summaryList = apps
+        .slice(0, 4)
+        .map((a) => `• **${a.serviceName}** (#${a.applicationNumber}) — **${a.status.replace('_', ' ').toUpperCase()}** (Step ${a.currentStep}/${a.totalSteps})`)
+        .join('\n')
+
+      return makeReply(
+        `📊 **Your Live Applications (${apps.length} total, ${activeApps.length} active)**\n\n${summaryList}\n\n📌 **Highlighted Application:** **${matchedApp.serviceName}** is currently at **Step ${matchedApp.currentStep} of ${matchedApp.totalSteps}** (${matchedApp.department}).${matchedApp.actionRequiredMessage ? `\n⚠️ **Action Needed:** ${matchedApp.actionRequiredMessage}` : ''}`,
+        [
+          { label: `Open #${matchedApp.applicationNumber}`, action: 'navigate', targetUrl: `/app/applications/${matchedApp.id}` },
+          { label: 'View All Applications', action: 'navigate', targetUrl: '/app/applications' },
+        ],
+        'application',
+        {
+          id: matchedApp.id,
+          applicationNumber: matchedApp.applicationNumber,
+          serviceName: matchedApp.serviceName,
+          status: matchedApp.status,
+          currentStep: matchedApp.currentStep,
+          totalSteps: matchedApp.totalSteps,
+          actionRequiredMessage: matchedApp.actionRequiredMessage,
+          targetUrl: `/app/applications/${matchedApp.id}`,
+        }
+      )
+    }
+
+    // F. Live Document Vault Query (replaces hardcoded document vault mock!)
+    if (detectedIntent === 'DOCUMENT_VAULT') {
+      if (docs.length === 0) {
+        return makeReply(
+          `📁 **Your Document Vault (${citizenName})**\n\nYour vault is currently empty (0 saved documents).\n\n💡 Upload or link Aadhaar, PAN, Driving License, or certificates once so you can reuse them for any service without filling forms repeatedly.`,
+          [{ label: 'Upload First Document', action: 'navigate', targetUrl: '/app/documents' }]
+        )
+      }
+
+      const verifiedCount = docs.filter((d) => d.verificationStatus === 'verified').length
+      const docList = docs
+        .slice(0, 5)
+        .map((d) => `• **${d.title}** (${d.issuer}) — ${d.verificationStatus.replace('_', ' ')}${d.expiryDate ? ` • Exp: ${d.expiryDate}` : ''}`)
+        .join('\n')
+
+      return makeReply(
+        `📁 **Your Document Vault (${docs.length} Documents, ${verifiedCount} Verified)**\n\n${docList}${expiringDocs.length > 0 ? `\n\n⚠️ **Reminder:** ${expiringDocs.length} document(s) are expiring soon or expired and should be renewed.` : ''}`,
+        [
+          { label: 'Open Document Vault', action: 'navigate', targetUrl: '/app/documents' },
+          ...(expiringDocs.length > 0 ? [{ label: 'View Expiring Docs', action: 'navigate', targetUrl: '/app/documents/expiring' }] : []),
+        ]
+      )
+    }
+
+    // G. Live Payments & Bills Query
+    if (detectedIntent === 'PAYMENT_DUE') {
+      if (pendingPayments.length === 0) {
+        const paidCount = payments.filter((p) => p.status === 'paid').length
+        return makeReply(
+          `💳 **Payments & Receipts (${citizenName})**\n\n✅ You have **₹0 pending dues**! (${paidCount} past payment receipt${paidCount === 1 ? '' : 's'} saved in your ledger.)`,
+          [{ label: 'View Payment History & Receipts', action: 'navigate', targetUrl: '/app/payments' }]
+        )
+      }
+
+      const totalDue = pendingPayments.reduce((sum, p) => sum + p.amount, 0)
+      const firstBill = pendingPayments[0]
+      const billList = pendingPayments
+        .slice(0, 4)
+        .map((p) => `• **${p.title}** (${p.department}) — **₹${p.amount.toLocaleString('en-IN')}** (Due: ${p.dueDate})`)
+        .join('\n')
+
+      return makeReply(
+        `💳 **Pending Payments & Bills (₹${totalDue.toLocaleString('en-IN')} Due)**\n\n${billList}`,
+        [
+          { label: 'Pay Now / View Bills', action: 'navigate', targetUrl: '/app/payments' },
+        ],
+        'payment',
+        {
+          id: firstBill.id,
+          title: firstBill.title,
+          department: firstBill.department,
+          amount: totalDue,
+          dueDate: firstBill.dueDate,
+        }
+      )
+    }
+
+    // H. Service Catalog Search & General Help / Greetings
+    if (detectedIntent === 'SERVICE_INQUIRY' || detectedIntent === 'GENERAL_CIVIC_HELP') {
+      // Check if user mentioned words matching any service in civicStorage
+      const stopWords = new Set(['how', 'what', 'can', 'you', 'the', 'for', 'and', 'with', 'about', 'want', 'need', 'apply', 'service', 'services', 'show', 'tell', 'help', 'please', 'find', 'check', 'available'])
+      const queryTerms = text
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter((w) => w.length >= 3 && !stopWords.has(w))
+
+      if (queryTerms.length > 0) {
+        const matchedServices = services
+          .map((s) => {
+            const hay = `${s.title} ${s.department} ${s.description} ${s.category}`.toLowerCase()
+            const score = queryTerms.reduce((acc, term) => acc + (hay.includes(term) ? 1 : 0), 0)
+            return { s, score }
+          })
+          .filter((x) => x.score > 0)
+          .sort((a, b) => b.score - a.score)
+
+        if (matchedServices.length > 0) {
+          const top = matchedServices[0].s
+          const otherTitles = matchedServices.slice(1, 4).map((m) => `• **${m.s.title}** (${m.s.governmentFee === 0 ? 'Free' : `₹${m.s.governmentFee}`} • ${m.s.processingTime})`).join('\n')
+          return makeReply(
+            `🏛️ **Service Found: ${top.title}**\n\n• **Department:** ${top.department}\n• **Fee:** ${top.governmentFee === 0 ? 'Free' : `₹${top.governmentFee}`}\n• **Estimated Time:** ${top.processingTime}\n• **Summary:** ${top.description}${otherTitles ? `\n\n📋 **Related Services:**\n${otherTitles}` : ''}`,
+            [
+              { label: `Apply for ${top.title}`, action: 'navigate', targetUrl: `/app/services/${top.id}` },
+              { label: 'Browse All Services', action: 'navigate', targetUrl: '/app/services' },
+            ],
+            'service',
+            {
+              id: top.id,
+              title: top.title,
+              department: top.department,
+              description: top.description,
+              governmentFee: top.governmentFee,
+              processingTime: top.processingTime,
+            }
+          )
+        }
+      }
+
+      // Friendly greeting / thanks / general assistant guide grounded in this citizen's account
+      if (/\b(thank|thanks|thx|dhanyawad|shukriya)\b/i.test(text)) {
+        return makeReply(
+          `🙏 You're welcome, **${citizenName}**! Ask me anytime if you want to check your applications, review who has permission to access your data, check documents, or apply for any government service.`,
+          [
+            { label: 'Go to Dashboard', action: 'navigate', targetUrl: '/app/dashboard' },
+            { label: 'Browse Services', action: 'navigate', targetUrl: '/app/services' },
+          ]
+        )
+      }
+
+      const greetingPrefix =
+        /\b(hi|hello|hey|namaste|good morning|good afternoon|good evening|menu|start)\b/i.test(text) ||
+          detectedIntent === 'GENERAL_CIVIC_HELP'
+          ? `👋 **Hello, ${citizenName}!** (${civiqId})\n\nHere is a quick live check of your account:`
+          : `👋 **How can I help you today, ${citizenName}?**`
+
+      return makeReply(
+        `${greetingPrefix}\n\n• **Pending Permissions:** ${pendingConsents.length} request${pendingConsents.length === 1 ? '' : 's'} waiting for your approval\n• **Active Applications:** ${activeApps.length} in progress (${apps.length} total)\n• **Saved Documents:** ${docs.length} in your vault${expiringDocs.length > 0 ? ` (${expiringDocs.length} expiring soon)` : ''}\n\n💡 **You can ask me in plain words:**\n• "Show pending permissions"\n• "Track my applications"\n• "What documents do I have?"\n• "Show my CiviqID"\n• "How to update Aadhaar mobile or apply for Passport?"`,
+        [
+          { label: pendingConsents.length > 0 ? `Review Permissions (${pendingConsents.length})` : 'Privacy & Permissions', action: 'navigate', targetUrl: '/app/privacy' },
+          { label: 'My Applications', action: 'navigate', targetUrl: '/app/applications' },
+          { label: 'Browse Services', action: 'navigate', targetUrl: '/app/services' },
+        ]
+      )
+    }
+
+    return null
   },
 
   async processMessage(
@@ -408,6 +721,13 @@ export const aiAgentService = {
   ): Promise<AssistantMessage> {
     const { intent } = this.detectIntent(userText)
     const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+
+    // Live citizen-specific & smart service lookup responses
+    const liveReply = this.buildLiveCitizenResponse(userText, lang, intent, nowTime)
+    if (liveReply) {
+      return liveReply
+    }
+
     const preset = CIVIC_ASSISTANT_CONTENT[lang] || CIVIC_ASSISTANT_CONTENT.en
     const lower = userText.toLowerCase()
 
@@ -425,8 +745,8 @@ export const aiAgentService = {
         content = lang === 'hi'
           ? `🆔 **आधार मोबाइल नंबर लिंक एवं बायोमेट्रिक अपडेट प्रक्रिया:**\n\n📌 **सीधा उत्तर:** सुरक्षा नियमों के अनुसार मोबाइल नंबर लिंक कराने के लिए आधार सेवा केंद्र (ASK) या डाकघर जाना अनिवार्य है (बायोमेट्रिक प्रमाणीकरण आवश्यक है)।\n\n📋 **आवश्यक दस्तावेज़:**\n• कोई दस्तावेज़ आवश्यक नहीं (केवल मूल आधार कार्ड या 12 अंकों का आधार नंबर)।\n\n💰 **आधिकारिक सरकारी शुल्क:** ₹50 (बायोमेट्रिक अपडेट के लिए ₹100)।\n⏱️ **वैधानिक समय सीमा (SLA):** 7 कार्य दिवस (अपडेट स्थिति एसएमएस द्वारा भेजी जाती है)।\n\n🚀 **अगला कदम:** आप नजदीकी आधार सेवा केंद्र के लिए ऑनलाइन अपॉइंटमेंट बुक कर सकते हैं या कतार से बचने के लिए टोकन ले सकते हैं।`
           : lang === 'te'
-          ? `🆔 **ఆధార్ మొబైల్ నంబర్ లింక్ & అప్‌డేట్ విధానం:**\n\n📌 **సూటి సమాధానం:** ఆధార్‌లో మొబైల్ నంబర్ మార్చడానికి సమీప ఆధార్ సేవా కేంద్రం (ASK) లేదా పోస్టాఫీస్‌ను సందర్శించాలి.\n\n📋 **కావలసిన పత్రాలు:** ఆధార్ నంబర్ మాత్రమే సరిపోతుంది.\n💰 **అధికారిక రుసుము:** ₹50 (బయోమెట్రిక్‌కు ₹100).\n⏱️ **సమయం (SLA):** 7 పని దినాలు.`
-          : `🆔 **Aadhaar Mobile Number Link & Biometric Update Guide:**\n\n📌 **Direct Answer:** Linking or updating a mobile number in Aadhaar requires mandatory physical biometric verification (fingerprint/iris) at an authorized Aadhaar Seva Kendra (ASK) or post office.\n\n📋 **Documents Required:**\n• No supporting documents needed! Only your original 12-digit Aadhaar number is required.\n\n💰 **Official Statutory Fee:** ₹50 for demographic update (₹100 for biometric updates).\n⏱️ **Turnaround SLA:** 7 Business Days (SMS confirmation sent upon generation).\n\n🚀 **Next Step:** You can book an online appointment slot at your nearest UIDAI Seva Kendra to skip the queue.`
+            ? `🆔 **ఆధార్ మొబైల్ నంబర్ లింక్ & అప్‌డేట్ విధానం:**\n\n📌 **సూటి సమాధానం:** ఆధార్‌లో మొబైల్ నంబర్ మార్చడానికి సమీప ఆధార్ సేవా కేంద్రం (ASK) లేదా పోస్టాఫీస్‌ను సందర్శించాలి.\n\n📋 **కావలసిన పత్రాలు:** ఆధార్ నంబర్ మాత్రమే సరిపోతుంది.\n💰 **అధికారిక రుసుము:** ₹50 (బయోమెట్రిక్‌కు ₹100).\n⏱️ **సమయం (SLA):** 7 పని దినాలు.`
+            : `🆔 **Aadhaar Mobile Number Link & Biometric Update Guide:**\n\n📌 **Direct Answer:** Linking or updating a mobile number in Aadhaar requires mandatory physical biometric verification (fingerprint/iris) at an authorized Aadhaar Seva Kendra (ASK) or post office.\n\n📋 **Documents Required:**\n• No supporting documents needed! Only your original 12-digit Aadhaar number is required.\n\n💰 **Official Statutory Fee:** ₹50 for demographic update (₹100 for biometric updates).\n⏱️ **Turnaround SLA:** 7 Business Days (SMS confirmation sent upon generation).\n\n🚀 **Next Step:** You can book an online appointment slot at your nearest UIDAI Seva Kendra to skip the queue.`
 
         suggestedActions = [
           { label: 'Find Nearest Aadhaar Kendra', action: 'navigate', targetUrl: '/app/services' },
@@ -1032,8 +1352,8 @@ export const aiAgentService = {
           suggestedDepartment: lower.includes('transport') || lower.includes('license') || lower.includes('rto')
             ? 'Transport Department'
             : lower.includes('tax') || lower.includes('mutation') || lower.includes('property')
-            ? 'Municipal & Revenue Directorate'
-            : 'Department of Administrative Reforms & Grievances (CPGRAMS)',
+              ? 'Municipal & Revenue Directorate'
+              : 'Department of Administrative Reforms & Grievances (CPGRAMS)',
           suggestedSubject: `Citizen Grievance: ${userText.slice(0, 50)}...`,
           slaHours: 48,
           targetUrl: '/app/support?tab=lodge',

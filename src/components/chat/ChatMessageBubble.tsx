@@ -99,7 +99,7 @@ export function ChatMessageBubble({
             const parsedText = parts.map((part, pIdx) => {
               if (part.startsWith('**') && part.endsWith('**')) {
                 return (
-                  <span key={pIdx} className="font-bold text-foreground">
+                  <span key={pIdx} className={cn('font-bold', isAssistant ? 'text-foreground' : 'text-primary-foreground')}>
                     {part.slice(2, -2)}
                   </span>
                 )
@@ -110,7 +110,10 @@ export function ChatMessageBubble({
             return (
               <div
                 key={idx}
-                className="mt-2.5 pt-1 font-semibold text-xs sm:text-[12.5px] text-foreground tracking-tight flex items-baseline gap-1.5"
+                className={cn(
+                  'mt-2.5 pt-1 font-semibold text-xs sm:text-[12.5px] tracking-tight flex items-baseline gap-1.5',
+                  isAssistant ? 'text-foreground' : 'text-primary-foreground'
+                )}
               >
                 <span className="font-emoji text-sm shrink-0 inline-flex items-center justify-center select-none" aria-hidden="true">
                   {emoji}
@@ -125,7 +128,7 @@ export function ChatMessageBubble({
           const parsedLine = parts.map((part, pIdx) => {
             if (part.startsWith('**') && part.endsWith('**')) {
               return (
-                <span key={pIdx} className="font-semibold text-foreground">
+                <span key={pIdx} className={cn('font-semibold', isAssistant ? 'text-foreground' : 'text-primary-foreground')}>
                   {part.slice(2, -2)}
                 </span>
               )
@@ -135,15 +138,15 @@ export function ChatMessageBubble({
 
           if (isBullet) {
             return (
-              <div key={idx} className="flex items-start gap-1.5 pl-2 text-xs text-foreground/90">
-                <span className="text-primary font-bold shrink-0 mt-0.5">•</span>
+              <div key={idx} className={cn('flex items-start gap-1.5 pl-2 text-xs', isAssistant ? 'text-foreground/90' : 'text-primary-foreground/95')}>
+                <span className={cn('font-bold shrink-0 mt-0.5', isAssistant ? 'text-primary' : 'text-primary-foreground')}>•</span>
                 <div className="flex-1">{parsedLine}</div>
               </div>
             )
           }
 
           return (
-            <p key={idx} className="text-xs sm:text-[12.5px] text-foreground/90 break-words">
+            <p key={idx} className={cn('text-xs sm:text-[12.5px] break-words', isAssistant ? 'text-foreground/90' : 'text-primary-foreground')}>
               {parsedLine}
             </p>
           )

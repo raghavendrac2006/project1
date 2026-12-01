@@ -53,7 +53,12 @@ export interface AuthContextType {
   isAuthenticated: boolean
   isLoading: boolean
   login: (data: LoginFormData) => Promise<AuthSession>
-  register: (data: RegisterFormData) => Promise<{ pendingVerification: boolean; phone: string }>
+  register: (data: RegisterFormData) => Promise<{
+    pendingVerification: boolean
+    channel: 'phone' | 'email'
+    destination: string
+    demoOtp: string
+  }>
   verifyOtp: (otp: string) => Promise<AuthSession>
   logout: () => Promise<void>
   refreshUser: () => Promise<void>

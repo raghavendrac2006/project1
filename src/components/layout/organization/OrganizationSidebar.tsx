@@ -52,7 +52,6 @@ const NAV_SECTIONS: NavSection[] = [
       { label: 'Applications Queue', path: ROUTES.ORGANIZATION.APPLICATIONS, icon: Layers },
       { label: 'Data Access Requests', path: ROUTES.ORGANIZATION.ACCESS_REQUESTS, icon: Lock },
       { label: 'Authorized Citizens', path: ROUTES.ORGANIZATION.CITIZENS, icon: Users },
-      { label: 'Verified Documents', path: ROUTES.ORGANIZATION.DOCUMENTS, icon: FileCheck },
     ],
   },
   {

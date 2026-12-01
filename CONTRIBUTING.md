@@ -26,7 +26,7 @@ We follow standard **Git Flow** and **Conventional Commits**:
 ### Branch Naming Conventions
 - `feature/<ticket-or-name>-<short-description>` (e.g. `feature/CIV-102-zkp-verification`)
 - `fix/<ticket-or-name>-<short-description>` (e.g. `fix/CIV-103-otp-autofill`)
-- `docs/<short-description>` (e.g. `docs/aws-architecture-diagram`)
+- `docs/<short-description>` (e.g. `docs/system-architecture`)
 - `refactor/<short-description>`
 
 ### Commit Message Format
@@ -45,7 +45,7 @@ Types:
 Examples:
 - `feat(vault): add client-side SHA-256 integrity check`
 - `fix(auth): handle expired WebAuthn challenge grace period`
-- `docs(readme): add AWS cloud topology diagram`
+- `docs(readme): update system topology diagram`
 
 ---
 

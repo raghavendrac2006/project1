@@ -17,7 +17,6 @@ import {
   INITIAL_AUDIT_EVENTS,
   INITIAL_GOV_DEPARTMENTS,
   INITIAL_GOV_OFFICIALS,
-  INITIAL_ADMIN_USER,
   INITIAL_CREDENTIALS,
   INITIAL_FAMILY_MEMBERS,
   INITIAL_CITIZEN_ACTIONS,
@@ -33,6 +32,7 @@ import {
 } from '@/mocks/supportData'
 import type {
   User,
+  CitizenAccount,
   CitizenIdentity,
   CivicDocument,
   CivicService,
@@ -45,6 +45,7 @@ import type {
   OrganizationMember,
   GovernmentDepartment,
   GovernmentOfficial,
+  GovJurisdictionContext,
   SuperAdminUser,
   ConsentRequest,
   AccessGrant,
@@ -65,7 +66,44 @@ import type {
   GrievanceStatus,
 } from '@/types'
 
+export const DEFAULT_PRIMARY_CIVIQ_ID = 'CIV-2026-004281'
+
+export const INITIAL_CITIZEN_ACCOUNTS: CitizenAccount[] = [
+  {
+    id: 'usr_civiqone_99182',
+    civiqId: DEFAULT_PRIMARY_CIVIQ_ID,
+    name: 'Rajesh Sharma',
+    email: 'rajesh.sharma@civicmail.gov.in',
+    phone: '9845012345',
+    password: 'Password@123',
+    nationalIdRef: '8112-4491-4821',
+    verificationMethod: 'password',
+    createdAt: '2024-01-15T09:00:00Z',
+    verificationLevel: 'Level 3 - Biometric Sovereign',
+    state: 'Karnataka',
+    city: 'Bengaluru',
+    pincode: '560001',
+  },
+  {
+    id: 'usr_civiqone_102401',
+    civiqId: 'CIV-2026-102401',
+    name: 'Ananya Deshmukh',
+    email: 'ananya.d@civicmail.gov.in',
+    phone: '9845099882',
+    password: 'Password@123',
+    nationalIdRef: '7741-9012-0021',
+    verificationMethod: 'mobile_otp',
+    createdAt: '2025-04-10T11:30:00Z',
+    verificationLevel: 'Level 3 - Biometric Sovereign',
+    state: 'Maharashtra',
+    city: 'Pune',
+    pincode: '411001',
+  },
+]
+
 const STORAGE_KEYS = {
+  CITIZEN_ACCOUNTS: 'civiqone_citizen_accounts_v1',
+  ACTIVE_CITIZEN_ID: 'civiqone_active_citizen_id_v1',
   USER: 'civiqone_user_v1',
   IDENTITY: 'civiqone_identity_v1',
   DOCUMENTS: 'civiqone_documents_v1',
@@ -100,7 +138,10 @@ const STORAGE_KEYS = {
 
 function getFromStorage<T>(key: string, fallback: T): T {
   try {
-    const data = localStorage.getItem(key) || localStorage.getItem(key.replace('civiqone_', 'samagra_')) || localStorage.getItem(key.replace('samagra_', 'civiqone_'))
+    const data =
+      localStorage.getItem(key) ||
+      localStorage.getItem(key.replace('civiqone_', 'samagra_')) ||
+      localStorage.getItem(key.replace('samagra_', 'civiqone_'))
     return data ? (JSON.parse(data) as T) : fallback
   } catch {
     return fallback
@@ -115,6 +156,119 @@ function saveToStorage<T>(key: string, data: T): void {
   }
 }
 
+function normalizePhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '')
+  return digits.length > 10 ? digits.slice(-10) : digits
+}
+
+function getActiveCiviqIdSafe(): string {
+  const active = localStorage.getItem(STORAGE_KEYS.ACTIVE_CITIZEN_ID)
+  if (active && active.trim()) return active.trim()
+  return DEFAULT_PRIMARY_CIVIQ_ID
+}
+
+function scopedKey(baseKey: string, civiqIdOverride?: string): string {
+  const civiqId = (civiqIdOverride || getActiveCiviqIdSafe()).toUpperCase()
+  return `civiqone_cit_${civiqId}_${baseKey}`
+}
+
+function isPrimaryDemoCitizen(civiqIdOverride?: string): boolean {
+  const civiqId = (civiqIdOverride || getActiveCiviqIdSafe()).toUpperCase()
+  return civiqId === DEFAULT_PRIMARY_CIVIQ_ID
+}
+
+function getAccountByCiviqId(civiqId?: string): CitizenAccount {
+  const accounts = getFromStorage<CitizenAccount[]>(
+    STORAGE_KEYS.CITIZEN_ACCOUNTS,
+    INITIAL_CITIZEN_ACCOUNTS
+  )
+  const targetId = (civiqId || getActiveCiviqIdSafe()).toUpperCase()
+  return (
+    accounts.find((a) => a.civiqId.toUpperCase() === targetId) ||
+    INITIAL_CITIZEN_ACCOUNTS[0]
+  )
+}
+
+function buildDefaultUserForAccount(account: CitizenAccount): User {
+  if (account.civiqId.toUpperCase() === DEFAULT_PRIMARY_CIVIQ_ID) {
+    return {
+      ...INITIAL_USER,
+      id: account.id,
+      name: account.name,
+      email: account.email,
+      phone: account.phone,
+      nationalId: account.civiqId,
+    }
+  }
+  return {
+    id: account.id,
+    name: account.name,
+    email: account.email,
+    phone: account.phone,
+    avatar: '',
+    nationalId: account.civiqId,
+    verificationLevel: account.verificationLevel || 'Level 2 - Identity Confirmed',
+    state: account.state || 'India',
+    city: account.city || 'Verified Digital Citizen',
+    pincode: account.pincode || '110001',
+    memberSince: new Date(account.createdAt).toLocaleDateString('en-US', {
+      month: 'long',
+      year: 'numeric',
+    }),
+    securityScore: 95,
+  }
+}
+
+function buildDefaultIdentityForAccount(account: CitizenAccount): CitizenIdentity {
+  if (account.civiqId.toUpperCase() === DEFAULT_PRIMARY_CIVIQ_ID) {
+    return {
+      ...INITIAL_IDENTITY,
+      fullName: account.name,
+      nationalId: account.civiqId,
+      maskedNationalId: `CIV-2026-••••-${account.civiqId.slice(-4)}`,
+    }
+  }
+  const suffix = account.civiqId.slice(-4)
+  return {
+    id: `cid_${account.id}`,
+    fullName: account.name,
+    dateOfBirth: 'Verified via OTP Registry',
+    gender: 'Other',
+    nationalId: account.civiqId,
+    maskedNationalId: `CIV-2026-••••-${suffix}`,
+    qrCodeData: `CIVIQONE:${account.civiqId}:VERIFIED:${account.verificationMethod.toUpperCase()}`,
+    digitalSignature: `0x${account.id.replace(/[^a-f0-9]/gi, '').padEnd(40, 'a').slice(0, 40)}`,
+    issueDate: new Date(account.createdAt).toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }),
+    expiryDate: '31 Dec 2036',
+    status: 'verified',
+    address: `${account.city || 'India'}, ${account.state || 'Digital Sovereign Registry'}`,
+    bloodGroup: 'Not Disclosed',
+    photoUrl: '',
+    linkedServices: [],
+    verificationHistory: [],
+  }
+}
+
+function buildWelcomeNotificationsForAccount(account: CitizenAccount): CivicNotification[] {
+  return [
+    {
+      id: `notif_welcome_${account.civiqId}`,
+      title: `CiviqID Issued: ${account.civiqId}`,
+      message: `Welcome ${account.name}. Your sovereign digital identity (${account.civiqId}) is active and isolated. All organization or government data requests require your explicit permission before proceeding.`,
+      category: 'security',
+      priority: 'high',
+      isRead: false,
+      createdAt: account.createdAt,
+      actionUrl: '/app/identity',
+      actionLabel: 'View CiviqID Card',
+    },
+  ]
+}
+
 export interface OrgSessionData {
   member: OrganizationMember
   organization: Organization
@@ -123,6 +277,7 @@ export interface OrgSessionData {
 export interface GovSessionData {
   official: GovernmentOfficial
   department: GovernmentDepartment
+  jurisdictionContext?: GovJurisdictionContext
 }
 
 export interface AdminSessionData {
@@ -130,46 +285,274 @@ export interface AdminSessionData {
 }
 
 export const civicStorage = {
-  // Citizen core
-  getUser: (): User => getFromStorage(STORAGE_KEYS.USER, INITIAL_USER),
-  saveUser: (user: User): void => saveToStorage(STORAGE_KEYS.USER, user),
+  // ==========================================
+  // Multi-Citizen Account Registry & Isolation
+  // ==========================================
+  getCitizenAccounts: (): CitizenAccount[] =>
+    getFromStorage(STORAGE_KEYS.CITIZEN_ACCOUNTS, INITIAL_CITIZEN_ACCOUNTS),
 
-  getIdentity: (): CitizenIdentity => getFromStorage(STORAGE_KEYS.IDENTITY, INITIAL_IDENTITY),
-  saveIdentity: (identity: CitizenIdentity): void => saveToStorage(STORAGE_KEYS.IDENTITY, identity),
+  saveCitizenAccounts: (accounts: CitizenAccount[]): void =>
+    saveToStorage(STORAGE_KEYS.CITIZEN_ACCOUNTS, accounts),
 
-  getDocuments: (): CivicDocument[] => getFromStorage(STORAGE_KEYS.DOCUMENTS, INITIAL_DOCUMENTS),
-  saveDocuments: (docs: CivicDocument[]): void => saveToStorage(STORAGE_KEYS.DOCUMENTS, docs),
+  findCitizenAccount: (identifier: string): CitizenAccount | undefined => {
+    const q = identifier.trim()
+    if (!q) return undefined
+    const lower = q.toLowerCase()
+    const normPhone = normalizePhone(q)
+    const accounts = civicStorage.getCitizenAccounts()
+    return accounts.find(
+      (a) =>
+        a.civiqId.toLowerCase() === lower ||
+        a.email.toLowerCase() === lower ||
+        a.id.toLowerCase() === lower ||
+        (normPhone.length === 10 && normalizePhone(a.phone) === normPhone)
+    )
+  },
+
+  generateUniqueCiviqId: (): string => {
+    const accounts = civicStorage.getCitizenAccounts()
+    let candidate = ''
+    do {
+      const num = Math.floor(100000 + Math.random() * 899999)
+      candidate = `CIV-2026-${num}`
+    } while (accounts.some((a) => a.civiqId === candidate))
+    return candidate
+  },
+
+  registerCitizenAccount: (input: {
+    name: string
+    email: string
+    phone: string
+    password: string
+    nationalIdRef?: string
+    verificationMethod: 'mobile_otp' | 'email_otp'
+  }): CitizenAccount => {
+    const accounts = civicStorage.getCitizenAccounts()
+    const normPhone = normalizePhone(input.phone)
+    const cleanEmail = input.email.trim().toLowerCase()
+
+    const existing = accounts.find(
+      (a) =>
+        a.email.toLowerCase() === cleanEmail ||
+        (normPhone.length === 10 && normalizePhone(a.phone) === normPhone)
+    )
+    if (existing) {
+      throw new Error(
+        `An account already exists with this email or mobile number (CiviqID: ${existing.civiqId}). Please sign in instead.`
+      )
+    }
+
+    const civiqId = civicStorage.generateUniqueCiviqId()
+    const newAccount: CitizenAccount = {
+      id: `usr_${Date.now()}`,
+      civiqId,
+      name: input.name.trim(),
+      email: input.email.trim(),
+      phone: normPhone,
+      password: input.password,
+      nationalIdRef: input.nationalIdRef?.trim() || undefined,
+      verificationMethod: input.verificationMethod,
+      createdAt: new Date().toISOString(),
+      verificationLevel: 'Level 2 - Identity Confirmed',
+      state: 'India',
+      city: 'Registered Citizen',
+      pincode: '110001',
+    }
+
+    civicStorage.saveCitizenAccounts([newAccount, ...accounts])
+
+    // Initialize isolated empty workspace for this new citizen
+    saveToStorage(scopedKey(STORAGE_KEYS.USER, civiqId), buildDefaultUserForAccount(newAccount))
+    saveToStorage(scopedKey(STORAGE_KEYS.IDENTITY, civiqId), buildDefaultIdentityForAccount(newAccount))
+    saveToStorage(
+      scopedKey(STORAGE_KEYS.NOTIFICATIONS, civiqId),
+      buildWelcomeNotificationsForAccount(newAccount)
+    )
+    saveToStorage(scopedKey(STORAGE_KEYS.DOCUMENTS, civiqId), [])
+    saveToStorage(scopedKey(STORAGE_KEYS.APPLICATIONS, civiqId), [])
+    saveToStorage(scopedKey(STORAGE_KEYS.CONSENT_REQUESTS, civiqId), [])
+    saveToStorage(scopedKey(STORAGE_KEYS.ACCESS_GRANTS, civiqId), [])
+    saveToStorage(scopedKey(STORAGE_KEYS.ACCESS_HISTORY, civiqId), [])
+    saveToStorage(scopedKey(STORAGE_KEYS.CONSENT_RECEIPTS, civiqId), [])
+    saveToStorage(scopedKey(STORAGE_KEYS.CREDENTIALS, civiqId), [])
+    saveToStorage(scopedKey(STORAGE_KEYS.FAMILY_MEMBERS, civiqId), [])
+    saveToStorage(scopedKey(STORAGE_KEYS.PAYMENTS, civiqId), [])
+    saveToStorage(scopedKey(STORAGE_KEYS.ACTIONS, civiqId), [])
+
+    return newAccount
+  },
+
+  getActiveCitizenId: (): string => getActiveCiviqIdSafe(),
+  setActiveCitizenId: (civiqId: string): void => {
+    localStorage.setItem(STORAGE_KEYS.ACTIVE_CITIZEN_ID, civiqId.toUpperCase())
+  },
+  clearActiveCitizenId: (): void => {
+    localStorage.removeItem(STORAGE_KEYS.ACTIVE_CITIZEN_ID)
+  },
+
+  // ==========================================
+  // Isolated Per-Citizen Data Accessors
+  // ==========================================
+  getUser: (civiqIdOverride?: string): User => {
+    const account = getAccountByCiviqId(civiqIdOverride)
+    return getFromStorage(
+      scopedKey(STORAGE_KEYS.USER, civiqIdOverride),
+      buildDefaultUserForAccount(account)
+    )
+  },
+  saveUser: (user: User, civiqIdOverride?: string): void =>
+    saveToStorage(scopedKey(STORAGE_KEYS.USER, civiqIdOverride), user),
+
+  getIdentity: (civiqIdOverride?: string): CitizenIdentity => {
+    const account = getAccountByCiviqId(civiqIdOverride)
+    return getFromStorage(
+      scopedKey(STORAGE_KEYS.IDENTITY, civiqIdOverride),
+      buildDefaultIdentityForAccount(account)
+    )
+  },
+  saveIdentity: (identity: CitizenIdentity, civiqIdOverride?: string): void =>
+    saveToStorage(scopedKey(STORAGE_KEYS.IDENTITY, civiqIdOverride), identity),
+
+  getDocuments: (civiqIdOverride?: string): CivicDocument[] =>
+    getFromStorage(
+      scopedKey(STORAGE_KEYS.DOCUMENTS, civiqIdOverride),
+      isPrimaryDemoCitizen(civiqIdOverride) ? INITIAL_DOCUMENTS : []
+    ),
+  saveDocuments: (docs: CivicDocument[], civiqIdOverride?: string): void =>
+    saveToStorage(scopedKey(STORAGE_KEYS.DOCUMENTS, civiqIdOverride), docs),
 
   getServices: (): CivicService[] => getFromStorage(STORAGE_KEYS.SERVICES, INITIAL_SERVICES),
   saveServices: (services: CivicService[]): void => saveToStorage(STORAGE_KEYS.SERVICES, services),
 
-  getApplications: (): CivicApplication[] => getFromStorage(STORAGE_KEYS.APPLICATIONS, INITIAL_APPLICATIONS),
-  saveApplications: (apps: CivicApplication[]): void => {
-    saveToStorage(STORAGE_KEYS.APPLICATIONS, apps)
+  getApplications: (civiqIdOverride?: string): CivicApplication[] =>
+    getFromStorage(
+      scopedKey(STORAGE_KEYS.APPLICATIONS, civiqIdOverride),
+      isPrimaryDemoCitizen(civiqIdOverride) ? INITIAL_APPLICATIONS : []
+    ),
+  saveApplications: (apps: CivicApplication[], civiqIdOverride?: string): void => {
+    saveToStorage(scopedKey(STORAGE_KEYS.APPLICATIONS, civiqIdOverride), apps)
     realtimeBus.emit('APPLICATION_STATUS_UPDATED', apps)
   },
 
-  getNotifications: (): CivicNotification[] => getFromStorage(STORAGE_KEYS.NOTIFICATIONS, INITIAL_NOTIFICATIONS),
-  saveNotifications: (notifs: CivicNotification[]): void => saveToStorage(STORAGE_KEYS.NOTIFICATIONS, notifs),
+  // Cross-citizen aggregation for verified Org/Gov desks (strictly isolated per citizen file)
+  getAllCitizenApplications: (): CivicApplication[] => {
+    const accounts = civicStorage.getCitizenAccounts()
+    const seen = new Set<string>()
+    const combined: CivicApplication[] = []
+    accounts.forEach((acc) => {
+      civicStorage.getApplications(acc.civiqId).forEach((app) => {
+        if (!seen.has(app.id)) {
+          seen.add(app.id)
+          combined.push({
+            ...app,
+            applicantName: app.applicantName || acc.name,
+          })
+        }
+      })
+    })
+    return combined
+  },
 
-  getPayments: (): CivicPayment[] => getFromStorage(STORAGE_KEYS.PAYMENTS, INITIAL_PAYMENTS),
-  savePayments: (payments: CivicPayment[]): void => saveToStorage(STORAGE_KEYS.PAYMENTS, payments),
+  updateCitizenApplication: (
+    applicationId: string,
+    updater: (app: CivicApplication) => CivicApplication
+  ): CivicApplication | undefined => {
+    const accounts = civicStorage.getCitizenAccounts()
+    for (const acc of accounts) {
+      const apps = civicStorage.getApplications(acc.civiqId)
+      const idx = apps.findIndex((a) => a.id === applicationId || a.applicationNumber === applicationId)
+      if (idx !== -1) {
+        const updated = updater(apps[idx])
+        apps[idx] = updated
+        civicStorage.saveApplications(apps, acc.civiqId)
+        return updated
+      }
+    }
+    return undefined
+  },
 
-  getSettings: (): UserSettings => getFromStorage(STORAGE_KEYS.SETTINGS, INITIAL_SETTINGS),
-  saveSettings: (settings: UserSettings): void => saveToStorage(STORAGE_KEYS.SETTINGS, settings),
+  getAllCitizenAccessGrants: (): AccessGrant[] => {
+    const accounts = civicStorage.getCitizenAccounts()
+    const seen = new Set<string>()
+    const combined: AccessGrant[] = []
+    accounts.forEach((acc) => {
+      civicStorage.getAccessGrants(acc.civiqId).forEach((g) => {
+        if (!seen.has(g.id)) {
+          seen.add(g.id)
+          combined.push(g)
+        }
+      })
+    })
+    return combined
+  },
 
-  getAssistantMessages: (): AssistantMessage[] => getFromStorage(STORAGE_KEYS.ASSISTANT, []),
-  saveAssistantMessages: (msgs: AssistantMessage[]): void => saveToStorage(STORAGE_KEYS.ASSISTANT, msgs),
+  getNotifications: (): CivicNotification[] => {
+    const account = getAccountByCiviqId()
+    return getFromStorage(
+      scopedKey(STORAGE_KEYS.NOTIFICATIONS),
+      isPrimaryDemoCitizen()
+        ? INITIAL_NOTIFICATIONS
+        : buildWelcomeNotificationsForAccount(account)
+    )
+  },
+  saveNotifications: (notifs: CivicNotification[]): void =>
+    saveToStorage(scopedKey(STORAGE_KEYS.NOTIFICATIONS), notifs),
+
+  getPayments: (): CivicPayment[] =>
+    getFromStorage(
+      scopedKey(STORAGE_KEYS.PAYMENTS),
+      isPrimaryDemoCitizen() ? INITIAL_PAYMENTS : []
+    ),
+  savePayments: (payments: CivicPayment[]): void =>
+    saveToStorage(scopedKey(STORAGE_KEYS.PAYMENTS), payments),
+
+  getSettings: (): UserSettings =>
+    getFromStorage(scopedKey(STORAGE_KEYS.SETTINGS), INITIAL_SETTINGS),
+  saveSettings: (settings: UserSettings): void =>
+    saveToStorage(scopedKey(STORAGE_KEYS.SETTINGS), settings),
+
+  getAssistantMessages: (): AssistantMessage[] =>
+    getFromStorage(scopedKey(STORAGE_KEYS.ASSISTANT), []),
+  saveAssistantMessages: (msgs: AssistantMessage[]): void =>
+    saveToStorage(scopedKey(STORAGE_KEYS.ASSISTANT), msgs),
 
   getAuthToken: (): string | null => {
-    const token = localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN) || localStorage.getItem('samagra_auth_token_v1')
-    if (!token || token === 'null' || token === 'undefined' || token.trim() === '') return null
+    // Purge legacy unverified persistent tokens so Citizen Portal always enforces login first
+    if (localStorage.getItem('samagra_auth_token_v1')) {
+      localStorage.removeItem('samagra_auth_token_v1')
+    }
+    if (localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN)) {
+      localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN)
+    }
+
+    const token = sessionStorage.getItem(STORAGE_KEYS.AUTH_TOKEN)
+    if (!token || !token.startsWith('civiqone_sec_v2_')) return null
+
+    // Reject if a conflicting Org/Gov/Admin session is currently active
+    if (
+      localStorage.getItem(STORAGE_KEYS.ORG_SESSION) ||
+      localStorage.getItem(STORAGE_KEYS.GOV_SESSION) ||
+      localStorage.getItem(STORAGE_KEYS.ADMIN_SESSION)
+    ) {
+      return null
+    }
+
+    const activeId = localStorage.getItem(STORAGE_KEYS.ACTIVE_CITIZEN_ID)
+    if (!activeId || !token.includes(`_${activeId.toUpperCase()}_`)) {
+      return null
+    }
     return token
   },
-  setAuthToken: (token: string): void => localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, token),
-  clearAuthToken: (): void => {
+  setAuthToken: (token: string): void => {
     localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN)
     localStorage.removeItem('samagra_auth_token_v1')
+    sessionStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, token)
+  },
+  clearAuthToken: (): void => {
+    sessionStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN)
+    localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN)
+    localStorage.removeItem('samagra_auth_token_v1')
+    localStorage.removeItem(STORAGE_KEYS.ACTIVE_CITIZEN_ID)
   },
 
   // Organizations
@@ -212,14 +595,31 @@ export const civicStorage = {
     return [...govServices, ...orgServices]
   },
 
-  // Privacy & Consent Requests
-  getConsentRequests: (): ConsentRequest[] => getFromStorage(STORAGE_KEYS.CONSENT_REQUESTS, INITIAL_CONSENT_REQUESTS),
-  saveConsentRequests: (reqs: ConsentRequest[]): void => saveToStorage(STORAGE_KEYS.CONSENT_REQUESTS, reqs),
+  // Privacy & Consent Requests (Isolated per Citizen)
+  getConsentRequests: (civiqIdOverride?: string): ConsentRequest[] =>
+    getFromStorage(
+      scopedKey(STORAGE_KEYS.CONSENT_REQUESTS, civiqIdOverride),
+      isPrimaryDemoCitizen(civiqIdOverride) ? INITIAL_CONSENT_REQUESTS : []
+    ),
+  saveConsentRequests: (reqs: ConsentRequest[], civiqIdOverride?: string): void =>
+    saveToStorage(scopedKey(STORAGE_KEYS.CONSENT_REQUESTS, civiqIdOverride), reqs),
 
-  createConsentRequest: (data: Omit<ConsentRequest, 'id' | 'requestedAt' | 'status' | 'approvedFields' | 'approvedDocuments'>): ConsentRequest => {
-    const reqs = civicStorage.getConsentRequests()
+  createConsentRequest: (
+    data: Omit<ConsentRequest, 'id' | 'requestedAt' | 'status' | 'approvedFields' | 'approvedDocuments'>
+  ): ConsentRequest => {
+    const matchedAccount = civicStorage.findCitizenAccount(data.citizenId)
+    if (!matchedAccount) {
+      throw new Error(`No registered citizen found for CiviqID/identifier "${data.citizenId}".`)
+    }
+    const targetCiviqId = matchedAccount.civiqId
+    const targetAccount = matchedAccount
+
+    const reqs = civicStorage.getConsentRequests(targetCiviqId)
     const newReq: ConsentRequest = {
       ...data,
+      citizenId: targetCiviqId,
+      citizenName: data.citizenName || targetAccount.name,
+      sourceType: data.sourceType || 'organization',
       id: `req_${Date.now()}`,
       requestedAt: new Date().toISOString(),
       status: 'pending',
@@ -227,34 +627,46 @@ export const civicStorage = {
       approvedDocuments: [],
     }
     reqs.unshift(newReq)
-    civicStorage.saveConsentRequests(reqs)
+    civicStorage.saveConsentRequests(reqs, targetCiviqId)
 
-    // Dispatch real-time notification to citizen
-    const notifs = civicStorage.getNotifications()
+    const requesterLabel =
+      newReq.sourceType === 'government' ? 'Government Department' : 'Organization'
+
+    // Dispatch permission notification directly to the target citizen's isolated inbox
+    const notifs = getFromStorage<CivicNotification[]>(
+      scopedKey(STORAGE_KEYS.NOTIFICATIONS, targetCiviqId),
+      isPrimaryDemoCitizen(targetCiviqId)
+        ? INITIAL_NOTIFICATIONS
+        : buildWelcomeNotificationsForAccount(targetAccount)
+    )
     notifs.unshift({
       id: `notif_${Date.now()}`,
-      title: `Data Access Request: ${data.organizationName}`,
-      message: `${data.organizationName} requested authorization to access your credentials for "${data.purpose}". Review and grant or deny in Privacy Center.`,
+      title: `Permission Required: ${data.organizationName}`,
+      message: `${data.organizationName} (${requesterLabel}) is requesting your permission to access your data for "${data.purpose}". No data will be shared unless you approve.`,
       category: 'security',
       priority: 'high',
       isRead: false,
       createdAt: new Date().toISOString(),
       actionUrl: '/app/privacy',
-      actionLabel: 'Review Request',
+      actionLabel: 'Review & Decide',
+      requiresPermission: true,
+      permissionStatus: 'pending',
+      consentRequestId: newReq.id,
+      requesterType: newReq.sourceType,
+      requesterName: data.organizationName,
+      requestedFields: data.requestedFields,
     })
-    civicStorage.saveNotifications(notifs)
+    saveToStorage(scopedKey(STORAGE_KEYS.NOTIFICATIONS, targetCiviqId), notifs)
 
-    // Emit real-time event
     realtimeBus.emit('ACCESS_REQUEST_CREATED', newReq)
 
-    // Log audit event
     civicStorage.addAuditEvent({
-      workspace: 'organization',
-      actor: 'Organization Staff',
+      workspace: newReq.sourceType === 'government' ? 'government' : 'organization',
+      actor: data.organizationName,
       actorId: data.organizationId,
       role: 'VERIFICATION_OFFICER',
-      action: 'CITIZEN_ACCESS_REQUEST',
-      resource: `ConsentRequest #${newReq.id} for ${data.citizenName}`,
+      action: 'CITIZEN_PERMISSION_REQUESTED',
+      resource: `ConsentRequest #${newReq.id} for ${targetAccount.name} (${targetCiviqId})`,
       ipAddress: '192.168.1.100',
       status: 'success',
       metadata: { purpose: data.purpose },
@@ -263,15 +675,36 @@ export const civicStorage = {
     return newReq
   },
 
-  approveConsentRequest: (requestId: string, approvedFields: ConsentField[], approvedDocuments: string[]): ConsentRequest | undefined => {
+  // Per-Citizen Shield & Field Lock Preferences
+  getBlockedDocIds: (civiqIdOverride?: string): string[] =>
+    getFromStorage<string[]>(scopedKey('civiqone_blocked_doc_shares', civiqIdOverride), []),
+  saveBlockedDocIds: (ids: string[], civiqIdOverride?: string): void =>
+    saveToStorage(scopedKey('civiqone_blocked_doc_shares', civiqIdOverride), ids),
+
+  getGlobalFieldLocks: (civiqIdOverride?: string): string[] =>
+    getFromStorage<string[]>(scopedKey('civiqone_global_field_locks', civiqIdOverride), []),
+  saveGlobalFieldLocks: (fields: string[], civiqIdOverride?: string): void =>
+    saveToStorage(scopedKey('civiqone_global_field_locks', civiqIdOverride), fields),
+
+  approveConsentRequest: (
+    requestId: string,
+    approvedFields: ConsentField[],
+    approvedDocuments: string[] = []
+  ): ConsentRequest | undefined => {
     const reqs = civicStorage.getConsentRequests()
     const target = reqs.find((r) => r.id === requestId)
     if (!target) return undefined
 
-    const isPartial = approvedFields.length < target.requestedFields.length
-    target.status = isPartial ? 'partially_approved' : 'approved'
-    target.approvedFields = approvedFields
-    target.approvedDocuments = approvedDocuments
+    const lockedFields = new Set(civicStorage.getGlobalFieldLocks())
+    const blockedDocs = new Set(civicStorage.getBlockedDocIds())
+    const filteredFields = approvedFields.filter((f) => !lockedFields.has(f))
+    const finalFields = filteredFields.length > 0 ? filteredFields : approvedFields.filter((f) => !lockedFields.has(f))
+    const finalDocs = approvedDocuments.filter((d) => !blockedDocs.has(d))
+
+    const isPartial = finalFields.length < target.requestedFields.length
+    target.status = finalFields.length === 0 ? 'denied' : isPartial ? 'partially_approved' : 'approved'
+    target.approvedFields = finalFields
+    target.approvedDocuments = finalDocs
     target.respondedAt = new Date().toISOString()
     const expiry = new Date()
     expiry.setDate(expiry.getDate() + (target.durationDays || 30))
@@ -279,7 +712,19 @@ export const civicStorage = {
 
     civicStorage.saveConsentRequests(reqs)
 
-    // Create or update active grant
+    // Update linked notification permission status
+    const notifs = civicStorage.getNotifications().map((n) =>
+      n.consentRequestId === requestId
+        ? { ...n, permissionStatus: (finalFields.length === 0 ? 'denied' : 'approved') as 'approved' | 'denied', isRead: true }
+        : n
+    )
+    civicStorage.saveNotifications(notifs)
+
+    if (finalFields.length === 0) {
+      return target
+    }
+
+    // Create active grant in citizen's isolated storage
     const grants = civicStorage.getAccessGrants()
     const newGrant: AccessGrant = {
       id: `grant_${Date.now()}`,
@@ -289,7 +734,7 @@ export const civicStorage = {
       citizenId: target.citizenId,
       citizenName: target.citizenName,
       purpose: target.purpose,
-      authorizedFields: approvedFields,
+      authorizedFields: finalFields,
       authorizedDocuments: approvedDocuments,
       grantedAt: target.respondedAt,
       expiresAt: target.expiresAt,
@@ -298,7 +743,6 @@ export const civicStorage = {
     grants.unshift(newGrant)
     civicStorage.saveAccessGrants(grants)
 
-    // Add access history item
     civicStorage.addAccessHistoryItem({
       actor: target.citizenName,
       actorRole: 'Citizen (Self)',
@@ -306,10 +750,9 @@ export const civicStorage = {
       action: 'approved_access',
       resource: `Granted fields: ${approvedFields.join(', ')}`,
       timestamp: new Date().toISOString(),
-      details: `Citizen authorized data access for ${target.durationDays} days.`,
+      details: `Citizen explicitly granted permission for ${target.durationDays} days.`,
     })
 
-    // Log audit event
     civicStorage.addAuditEvent({
       workspace: 'citizen',
       actor: target.citizenName,
@@ -335,22 +778,34 @@ export const civicStorage = {
     target.respondedAt = new Date().toISOString()
     civicStorage.saveConsentRequests(reqs)
 
+    const notifs = civicStorage.getNotifications().map((n) =>
+      n.consentRequestId === requestId
+        ? { ...n, permissionStatus: 'denied' as const, isRead: true }
+        : n
+    )
+    civicStorage.saveNotifications(notifs)
+
     civicStorage.addAccessHistoryItem({
       actor: target.citizenName,
       actorRole: 'Citizen (Self)',
       organizationName: target.organizationName,
       action: 'denied_access',
-      resource: `Denied request for ${target.purpose}`,
+      resource: `Denied permission for ${target.purpose}`,
       timestamp: new Date().toISOString(),
-      details: 'Citizen rejected data authorization request.',
+      details: 'Citizen rejected permission request.',
     })
 
     return target
   },
 
-  // Access Grants
-  getAccessGrants: (): AccessGrant[] => getFromStorage(STORAGE_KEYS.ACCESS_GRANTS, INITIAL_ACCESS_GRANTS),
-  saveAccessGrants: (grants: AccessGrant[]): void => saveToStorage(STORAGE_KEYS.ACCESS_GRANTS, grants),
+  // Access Grants (Isolated per Citizen)
+  getAccessGrants: (civiqIdOverride?: string): AccessGrant[] =>
+    getFromStorage(
+      scopedKey(STORAGE_KEYS.ACCESS_GRANTS, civiqIdOverride),
+      isPrimaryDemoCitizen(civiqIdOverride) ? INITIAL_ACCESS_GRANTS : []
+    ),
+  saveAccessGrants: (grants: AccessGrant[], civiqIdOverride?: string): void =>
+    saveToStorage(scopedKey(STORAGE_KEYS.ACCESS_GRANTS, civiqIdOverride), grants),
 
   revokeAccessGrant: (grantId: string): AccessGrant | undefined => {
     const grants = civicStorage.getAccessGrants()
@@ -360,15 +815,15 @@ export const civicStorage = {
     target.status = 'revoked'
     civicStorage.saveAccessGrants(grants)
 
-    // Also mark consent request as revoked
     const reqs = civicStorage.getConsentRequests()
-    const req = reqs.find((r) => r.organizationId === target.organizationId && r.citizenId === target.citizenId)
+    const req = reqs.find(
+      (r) => r.organizationId === target.organizationId && r.citizenId === target.citizenId
+    )
     if (req) {
       req.status = 'revoked'
       civicStorage.saveConsentRequests(reqs)
     }
 
-    // Add access history item
     civicStorage.addAccessHistoryItem({
       actor: target.citizenName,
       actorRole: 'Citizen (Self)',
@@ -379,7 +834,6 @@ export const civicStorage = {
       details: 'Citizen explicitly revoked access permissions.',
     })
 
-    // Log audit event
     civicStorage.addAuditEvent({
       workspace: 'citizen',
       actor: target.citizenName,
@@ -398,6 +852,7 @@ export const civicStorage = {
 
   // Emergency 1-Click Privacy Lockdown
   privacyLockdown: (): number => {
+    const user = civicStorage.getUser()
     const grants = civicStorage.getAccessGrants()
     let count = 0
     grants.forEach((g) => {
@@ -417,7 +872,7 @@ export const civicStorage = {
     civicStorage.saveConsentRequests(reqs)
 
     civicStorage.addAccessHistoryItem({
-      actor: 'Rajesh K. Sharma',
+      actor: user.name,
       actorRole: 'Citizen (Self)',
       organizationName: 'ALL_PARTNERS',
       action: 'revoked_access',
@@ -428,11 +883,11 @@ export const civicStorage = {
 
     civicStorage.addAuditEvent({
       workspace: 'citizen',
-      actor: 'Rajesh K. Sharma',
-      actorId: 'usr_civiqone_1024',
+      actor: user.name,
+      actorId: user.nationalId,
       role: 'CITIZEN',
       action: 'PRIVACY_LOCKDOWN_ACTIVATED',
-      resource: `Revoked all active third-party access (${count} organizations)`,
+      resource: `Revoked all active third-party access (${count} entities)`,
       ipAddress: '127.0.0.1',
       status: 'warning',
     })
@@ -442,18 +897,22 @@ export const civicStorage = {
     return count
   },
 
-  // Access History
-  getAccessHistory: (): AccessHistoryItem[] => getFromStorage(STORAGE_KEYS.ACCESS_HISTORY, INITIAL_ACCESS_HISTORY),
+  // Access History (Isolated per Citizen)
+  getAccessHistory: (): AccessHistoryItem[] =>
+    getFromStorage(
+      scopedKey(STORAGE_KEYS.ACCESS_HISTORY),
+      isPrimaryDemoCitizen() ? INITIAL_ACCESS_HISTORY : []
+    ),
   addAccessHistoryItem: (item: Omit<AccessHistoryItem, 'id'>): void => {
     const history = civicStorage.getAccessHistory()
     history.unshift({
       ...item,
       id: `hist_${Date.now()}`,
     })
-    saveToStorage(STORAGE_KEYS.ACCESS_HISTORY, history)
+    saveToStorage(scopedKey(STORAGE_KEYS.ACCESS_HISTORY), history)
   },
 
-  // Audit Events
+  // Audit Events (Platform-wide ledger)
   getAuditEvents: (): AuditEvent[] => getFromStorage(STORAGE_KEYS.AUDIT_EVENTS, INITIAL_AUDIT_EVENTS),
   addAuditEvent: (event: Omit<AuditEvent, 'id' | 'timestamp'> & { timestamp?: string }): void => {
     const events = civicStorage.getAuditEvents()
@@ -466,11 +925,15 @@ export const civicStorage = {
   },
 
   // Government Departments & Officials
-  getGovDepartments: (): GovernmentDepartment[] => getFromStorage(STORAGE_KEYS.GOV_DEPARTMENTS, INITIAL_GOV_DEPARTMENTS),
-  saveGovDepartments: (depts: GovernmentDepartment[]): void => saveToStorage(STORAGE_KEYS.GOV_DEPARTMENTS, depts),
+  getGovDepartments: (): GovernmentDepartment[] =>
+    getFromStorage(STORAGE_KEYS.GOV_DEPARTMENTS, INITIAL_GOV_DEPARTMENTS),
+  saveGovDepartments: (depts: GovernmentDepartment[]): void =>
+    saveToStorage(STORAGE_KEYS.GOV_DEPARTMENTS, depts),
 
-  getGovOfficials: (): GovernmentOfficial[] => getFromStorage(STORAGE_KEYS.GOV_OFFICIALS, INITIAL_GOV_OFFICIALS),
-  saveGovOfficials: (officials: GovernmentOfficial[]): void => saveToStorage(STORAGE_KEYS.GOV_OFFICIALS, officials),
+  getGovOfficials: (): GovernmentOfficial[] =>
+    getFromStorage(STORAGE_KEYS.GOV_OFFICIALS, INITIAL_GOV_OFFICIALS),
+  saveGovOfficials: (officials: GovernmentOfficial[]): void =>
+    saveToStorage(STORAGE_KEYS.GOV_OFFICIALS, officials),
 
   // Multi-workspace session management
   getOrgSession: (): OrgSessionData | null => {
@@ -491,18 +954,28 @@ export const civicStorage = {
   setAdminSession: (session: AdminSessionData): void => saveToStorage(STORAGE_KEYS.ADMIN_SESSION, session),
   clearAdminSession: (): void => localStorage.removeItem(STORAGE_KEYS.ADMIN_SESSION),
 
-  // Digital Credentials
-  getCredentials: (): CivicCredential[] => getFromStorage(STORAGE_KEYS.CREDENTIALS, INITIAL_CREDENTIALS),
-  saveCredentials: (creds: CivicCredential[]): void => saveToStorage(STORAGE_KEYS.CREDENTIALS, creds),
+  // Digital Credentials (Isolated per Citizen)
+  getCredentials: (): CivicCredential[] =>
+    getFromStorage(
+      scopedKey(STORAGE_KEYS.CREDENTIALS),
+      isPrimaryDemoCitizen() ? INITIAL_CREDENTIALS : []
+    ),
+  saveCredentials: (creds: CivicCredential[]): void =>
+    saveToStorage(scopedKey(STORAGE_KEYS.CREDENTIALS), creds),
   addCredential: (cred: CivicCredential): void => {
     const creds = civicStorage.getCredentials()
     creds.unshift(cred)
     civicStorage.saveCredentials(creds)
   },
 
-  // Family Members & Delegated Authority
-  getFamilyMembers: (): FamilyMember[] => getFromStorage(STORAGE_KEYS.FAMILY_MEMBERS, INITIAL_FAMILY_MEMBERS),
-  saveFamilyMembers: (members: FamilyMember[]): void => saveToStorage(STORAGE_KEYS.FAMILY_MEMBERS, members),
+  // Family Members & Delegated Authority (Isolated per Citizen)
+  getFamilyMembers: (): FamilyMember[] =>
+    getFromStorage(
+      scopedKey(STORAGE_KEYS.FAMILY_MEMBERS),
+      isPrimaryDemoCitizen() ? INITIAL_FAMILY_MEMBERS : []
+    ),
+  saveFamilyMembers: (members: FamilyMember[]): void =>
+    saveToStorage(scopedKey(STORAGE_KEYS.FAMILY_MEMBERS), members),
   addFamilyMember: (member: Omit<FamilyMember, 'id' | 'addedAt'>): FamilyMember => {
     const members = civicStorage.getFamilyMembers()
     const newMember: FamilyMember = {
@@ -526,9 +999,14 @@ export const civicStorage = {
     civicStorage.saveFamilyMembers(updated)
   },
 
-  // Citizen Actions
-  getActions: (): CitizenActionItem[] => getFromStorage(STORAGE_KEYS.ACTIONS, INITIAL_CITIZEN_ACTIONS),
-  saveActions: (actions: CitizenActionItem[]): void => saveToStorage(STORAGE_KEYS.ACTIONS, actions),
+  // Citizen Actions (Isolated per Citizen)
+  getActions: (): CitizenActionItem[] =>
+    getFromStorage(
+      scopedKey(STORAGE_KEYS.ACTIONS),
+      isPrimaryDemoCitizen() ? INITIAL_CITIZEN_ACTIONS : []
+    ),
+  saveActions: (actions: CitizenActionItem[]): void =>
+    saveToStorage(scopedKey(STORAGE_KEYS.ACTIONS), actions),
   completeAction: (id: string): void => {
     const actions = civicStorage.getActions()
     const updated = actions.map((a) => (a.id === id ? { ...a, isCompleted: true } : a))
@@ -544,32 +1022,48 @@ export const civicStorage = {
     civicStorage.saveActions(actions)
   },
 
-  // Trusted Devices & Active Sessions
-  getTrustedDevices: (): TrustedDevice[] => getFromStorage(STORAGE_KEYS.TRUSTED_DEVICES, INITIAL_TRUSTED_DEVICES),
+  // Trusted Devices & Active Sessions (Isolated per Citizen)
+  getTrustedDevices: (): TrustedDevice[] =>
+    getFromStorage(
+      scopedKey(STORAGE_KEYS.TRUSTED_DEVICES),
+      isPrimaryDemoCitizen() ? INITIAL_TRUSTED_DEVICES : []
+    ),
   removeTrustedDevice: (id: string): void => {
     const devices = civicStorage.getTrustedDevices().filter((d) => d.id !== id)
-    saveToStorage(STORAGE_KEYS.TRUSTED_DEVICES, devices)
+    saveToStorage(scopedKey(STORAGE_KEYS.TRUSTED_DEVICES), devices)
   },
-  getUserSessions: (): UserSession[] => getFromStorage(STORAGE_KEYS.USER_SESSIONS, INITIAL_USER_SESSIONS),
+  getUserSessions: (): UserSession[] =>
+    getFromStorage(
+      scopedKey(STORAGE_KEYS.USER_SESSIONS),
+      isPrimaryDemoCitizen() ? INITIAL_USER_SESSIONS : []
+    ),
   revokeUserSession: (id: string): void => {
     const sessions = civicStorage.getUserSessions().map((s) =>
       s.id === id ? { ...s, status: 'revoked' as const } : s
     )
-    saveToStorage(STORAGE_KEYS.USER_SESSIONS, sessions)
+    saveToStorage(scopedKey(STORAGE_KEYS.USER_SESSIONS), sessions)
   },
 
-  // Consent Receipts
-  getConsentReceipts: (): ConsentReceipt[] => getFromStorage(STORAGE_KEYS.CONSENT_RECEIPTS, INITIAL_CONSENT_RECEIPTS),
+  // Consent Receipts (Isolated per Citizen)
+  getConsentReceipts: (): ConsentReceipt[] =>
+    getFromStorage(
+      scopedKey(STORAGE_KEYS.CONSENT_RECEIPTS),
+      isPrimaryDemoCitizen() ? INITIAL_CONSENT_RECEIPTS : []
+    ),
   addConsentReceipt: (receipt: ConsentReceipt): void => {
     const receipts = civicStorage.getConsentReceipts()
     receipts.unshift(receipt)
-    saveToStorage(STORAGE_KEYS.CONSENT_RECEIPTS, receipts)
+    saveToStorage(scopedKey(STORAGE_KEYS.CONSENT_RECEIPTS), receipts)
   },
 
-  // Customer Care & Grievances
-  getTickets: (): CustomerCareTicket[] => getFromStorage(STORAGE_KEYS.TICKETS, INITIAL_TICKETS),
+  // Customer Care & Grievances (Isolated per Citizen)
+  getTickets: (): CustomerCareTicket[] =>
+    getFromStorage(
+      scopedKey(STORAGE_KEYS.TICKETS),
+      isPrimaryDemoCitizen() ? INITIAL_TICKETS : []
+    ),
   saveTickets: (tickets: CustomerCareTicket[]): void => {
-    saveToStorage(STORAGE_KEYS.TICKETS, tickets)
+    saveToStorage(scopedKey(STORAGE_KEYS.TICKETS), tickets)
     realtimeBus.emit('GRIEVANCE_TICKETS_UPDATED', tickets)
   },
   getTicketById: (id: string): CustomerCareTicket | undefined => {
@@ -589,7 +1083,10 @@ export const civicStorage = {
           id: `tl_${Date.now()}`,
           title: 'Grievance Registered with Portal',
           description: `Assigned to ${data.department} Nodal Cell under statutory citizen charter.`,
-          timestamp: now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          timestamp:
+            now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) +
+            ', ' +
+            now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           status: 'completed',
           actor: 'Citizen Self-Service Portal',
           department: data.department,
@@ -601,7 +1098,6 @@ export const civicStorage = {
     tickets.unshift(newTicket)
     civicStorage.saveTickets(tickets)
 
-    // Add citizen action item for tracking
     civicStorage.addAction({
       title: `Track Grievance #${newTicket.ticketNumber}`,
       description: `${newTicket.subject} — SLA Target: ${newTicket.slaHours} hours`,
@@ -632,7 +1128,10 @@ export const civicStorage = {
         id: `tl_${Date.now()}`,
         title: `Status Updated to ${status.replace('_', ' ').toUpperCase()}`,
         description: comment,
-        timestamp: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        timestamp:
+          new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) +
+          ', ' +
+          new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         status: status === 'resolved' ? 'completed' : 'current',
         actor: target.nodalOfficer.name,
         department: target.department,
@@ -642,14 +1141,16 @@ export const civicStorage = {
     return target
   },
 
-  // Live Chat Sessions
+  // Live Chat Sessions (Isolated per Citizen)
   getLiveChatSession: (): LiveChatSession => {
+    const user = civicStorage.getUser()
     const initialSession: LiveChatSession = {
       id: 'session_live_01',
       officerName: 'Vikramaditya Rao',
       officerRole: 'Senior Grievance Redressal Officer',
       officerDepartment: 'Centralized Citizen Support (Indiranagar / East)',
-      officerAvatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&auto=format&fit=crop&q=80',
+      officerAvatar:
+        'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&auto=format&fit=crop&q=80',
       status: 'active',
       queuePosition: 1,
       startedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -658,15 +1159,15 @@ export const civicStorage = {
           id: 'msg_officer_welcome',
           sender: 'officer',
           senderName: 'Officer Vikramaditya Rao',
-          text: 'Namaste Aarav ji. I am Officer Vikramaditya Rao from the Citizen Assistance Nodal Desk. I have your verified citizen profile loaded. How may I resolve your issue today?',
+          text: `Namaste ${user.name}. I am Officer Vikramaditya Rao from the Citizen Assistance Nodal Desk. How may I assist you today?`,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         },
       ],
     }
-    return getFromStorage(STORAGE_KEYS.LIVE_CHATS, initialSession)
+    return getFromStorage(scopedKey(STORAGE_KEYS.LIVE_CHATS), initialSession)
   },
   saveLiveChatSession: (session: LiveChatSession): void => {
-    saveToStorage(STORAGE_KEYS.LIVE_CHATS, session)
+    saveToStorage(scopedKey(STORAGE_KEYS.LIVE_CHATS), session)
     realtimeBus.emit('LIVE_CHAT_UPDATED', session)
   },
 
@@ -674,8 +1175,14 @@ export const civicStorage = {
   getHelplines: (): CivicHelpline[] => INITIAL_HELPLINES,
   getKnowledgeFaqs: (): KnowledgeFaqItem[] => INITIAL_FAQS,
 
-  // Reset helper
+  // Reset helper (clears global + all per-citizen isolated namespaces)
   resetAllToDefault: (): void => {
     Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k))
+    Object.keys(localStorage).forEach((key) => {
+      if (key.startsWith('civiqone_cit_') || key === 'civiqone_blocked_doc_shares' || key === 'civiqone_global_field_locks') {
+        localStorage.removeItem(key)
+      }
+    })
+    sessionStorage.clear()
   },
 }
